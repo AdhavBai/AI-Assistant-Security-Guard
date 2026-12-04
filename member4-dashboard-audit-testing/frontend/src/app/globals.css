@@ -1,0 +1,112 @@
+@import "tailwindcss";
+
+:root {
+  /* Core mandated palette */
+  --bg-steel: #929DA7;
+  --surface-steel: #9BA6B0;
+  --surface-steel-raised: #A6B0B9;
+  --surface-steel-recessed: #84909B;
+  --ink-midnight: #17191C;
+  --ink-midnight-soft: #2A2E34;
+  --accent-coral: #FF4B32;
+  --accent-coral-deep: #D93822;
+  --font-space: "Space Grotesk", "Bahnschrift", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", "Cascadia Code", "Consolas", ui-monospace, SFMono-Regular, monospace;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  background-color: var(--bg-steel);
+  color: var(--ink-midnight);
+  font-family: var(--font-space), system-ui, -apple-system, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+.font-mono-tech {
+  font-family: var(--font-mono), ui-monospace, SFMono-Regular, monospace;
+}
+
+/* Tactile Swiss-Industrial panel utilities */
+.panel-steel {
+  background-color: var(--surface-steel);
+  border: 1.5px solid var(--ink-midnight);
+  box-shadow: 3px 3px 0px rgba(23, 25, 28, 0.85);
+}
+
+.panel-steel-flat {
+  background-color: var(--surface-steel-raised);
+  border: 1px solid rgba(23, 25, 28, 0.35);
+}
+
+.panel-recessed {
+  background-color: var(--surface-steel-recessed);
+  border: 1px solid rgba(23, 25, 28, 0.35);
+}
+
+.btn-coral {
+  background-color: var(--accent-coral);
+  color: #17191C;
+  border: 1.5px solid #17191C;
+  font-weight: 700;
+  box-shadow: 2px 2px 0px #17191C;
+  transition: transform 120ms ease, box-shadow 120ms ease, background-color 120ms ease;
+}
+
+.btn-coral:hover:not(:disabled) {
+  background-color: #FF624C;
+  transform: translate(-1px, -1px);
+  box-shadow: 3px 3px 0px #17191C;
+}
+
+.btn-coral:active:not(:disabled) {
+  transform: translate(1px, 1px);
+  box-shadow: 1px 1px 0px #17191C;
+}
+
+.btn-midnight {
+  background-color: #17191C;
+  color: #929DA7;
+  border: 1.5px solid #17191C;
+  font-weight: 600;
+  transition: background-color 120ms ease, color 120ms ease;
+}
+
+.btn-midnight:hover:not(:disabled) {
+  background-color: #25292F;
+  color: #FF4B32;
+}
+
+.btn-ghost-steel {
+  background-color: transparent;
+  color: #17191C;
+  border: 1.5px solid #17191C;
+  font-weight: 600;
+  transition: background-color 120ms ease;
+}
+
+.btn-ghost-steel:hover:not(:disabled) {
+  background-color: var(--surface-steel-raised);
+}
+
+/* Custom scrollbar matching palette */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: #84909B;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #17191C;
+  border: 1px solid #84909B;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #FF4B32;
+}

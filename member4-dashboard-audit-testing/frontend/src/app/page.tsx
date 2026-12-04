@@ -2,17 +2,20 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { AlertTriangle } from "lucide-react";
+import { AgentConsole } from "@/components/AgentConsole";
 import { ApprovalInbox } from "@/components/ApprovalInbox";
 import { AuditTimeline } from "@/components/AuditTimeline";
 import { EvaluationPanel } from "@/components/EvaluationPanel";
 import { HeaderBar, type ActiveTab } from "@/components/HeaderBar";
 import { IncidentDrawer } from "@/components/IncidentDrawer";
+import { LoginPanel } from "@/components/LoginPanel";
 import { MetricsStrip } from "@/components/MetricsStrip";
 import { SecurityFeed } from "@/components/SecurityFeed";
-import { lsgApi } from "@/lib/api";
+import { getAuthToken, lsgApi, setAuthToken, setOnUnauthorized } from "@/lib/api";
 import type {
   ApprovalRequestRecord,
   AuditEventRecord,
+  AuthSessionInfo,
   DashboardSummaryMetrics,
   ModuleHealth,
   ScenarioMetadata,
@@ -20,7 +23,10 @@ import type {
 } from "@/types/security";
 
 export default function DashboardPage() {
-  const [activeTab, setActiveTab] = useState<ActiveTab>("feed");
+  const [authSession, setAuthSession] = useState<AuthSessionInfo | null>(null);
+  const [checkingSession, setCheckingSession] = useState(true);
+
+  const [activeTab, setActiveTab] = useState<ActiveTab>("agent");
   const [events, setEvents] = useState<AuditEventRecord[]>([]);
   const [selectedEvent, setSelectedEvent] = useState<AuditEventRecord | null>(null);
   const [approvals, setApprovals] = useState<ApprovalRequestRecord[]>([]);
@@ -41,7 +47,30 @@ export default function DashboardPage() {
   const [errorBanner, setErrorBanner] = useState<string | null>(null);
   const [lastSyncedUtc, setLastSyncedUtc] = useState<string | null>(null);
 
+  useEffect(() => {
+    setOnUnauthorized(() => {
+      setAuthSession(null);
+      setErrorBanner("Session expired or revoked. Please sign in again.");
+    });
+    const token = getAuthToken();
+    if (!token) {
+      setCheckingSession(false);
+      return;
+    }
+    lsgApi
+      .me()
+      .then((profile) => {
+        setAuthSession(profile);
+      })
+      .catch(() => {
+        setAuthToken(null);
+        setAuthSession(null);
+      })
+      .finally(() => setCheckingSession(false));
+  }, []);
+
   const syncAll = useCallback(async () => {
+    if (!authSession) return;
     setIsLoading(true);
     try {
       const [healthRes, metricsRes, eventsRes, approvalsRes, scenariosRes] = await Promise.all([
@@ -73,39 +102,46 @@ export default function DashboardPage() {
     } catch (err) {
       setErrorBanner(
         err instanceof Error
-          ? `Backend unreachable (${err.message}). Start FastAPI on port 8000.`
+          ? `Backend request failed (${err.message}). Ensure unified FastAPI backend is running on port 8000.`
           : "Backend unreachable."
       );
     } finally {
       setIsLoading(false);
     }
-  }, [decisionFilter, severityFilter, searchQuery]);
+  }, [authSession, decisionFilter, severityFilter, searchQuery]);
 
-  const loadTimeline = useCallback(async (sessionId: string) => {
-    if (!sessionId) return;
-    try {
-      const trace = await lsgApi.getCorrelatedTimeline({ session_id: sessionId });
-      setTimelineEvents(trace);
-    } catch {
-      setTimelineEvents([]);
+  const loadTimeline = useCallback(
+    async (sessionId: string) => {
+      if (!authSession || !sessionId) return;
+      try {
+        const trace = await lsgApi.getCorrelatedTimeline({ session_id: sessionId });
+        setTimelineEvents(trace);
+      } catch {
+        setTimelineEvents([]);
+      }
+    },
+    [authSession]
+  );
+
+  useEffect(() => {
+    if (authSession) {
+      syncAll();
     }
-  }, []);
+  }, [authSession, syncAll]);
 
   useEffect(() => {
-    syncAll();
-  }, [syncAll]);
+    if (authSession) {
+      loadTimeline(activeSessionId);
+    }
+  }, [authSession, activeSessionId, loadTimeline, events.length]);
 
   useEffect(() => {
-    loadTimeline(activeSessionId);
-  }, [activeSessionId, loadTimeline, events.length]);
-
-  useEffect(() => {
-    if (!livePolling) return;
+    if (!authSession || !livePolling) return;
     const interval = setInterval(() => {
       syncAll();
     }, 5000);
     return () => clearInterval(interval);
-  }, [livePolling, syncAll]);
+  }, [authSession, livePolling, syncAll]);
 
   const handleOpenTimeline = (sessionId: string) => {
     setActiveSessionId(sessionId);
@@ -117,7 +153,6 @@ export default function DashboardPage() {
     approvalId: string,
     payload: {
       decision: "APPROVE" | "REJECT";
-      approver_principal: string;
       expected_payload_sha256: string;
       comment?: string;
     }
@@ -139,10 +174,39 @@ export default function DashboardPage() {
       await lsgApi.recoverSession(sessionId);
       await syncAll();
       await loadTimeline(sessionId);
+    } catch (err) {
+      setErrorBanner(err instanceof Error ? err.message : "Session recovery failed.");
     } finally {
       setRecovering(false);
     }
   };
+
+  const handleLogout = async () => {
+    await lsgApi.logout();
+    setAuthSession(null);
+    setEvents([]);
+    setApprovals([]);
+    setMetrics(null);
+  };
+
+  if (checkingSession) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-[#929DA7] text-xs font-bold font-mono-tech text-[#17191C]">
+        VERIFYING AUTHENTICATION SESSION...
+      </div>
+    );
+  }
+
+  if (!authSession) {
+    return (
+      <LoginPanel
+        onLoggedIn={(session) => {
+          setErrorBanner(null);
+          setAuthSession(session);
+        }}
+      />
+    );
+  }
 
   return (
     <div className="min-h-screen bg-[#929DA7] text-[#17191C]">
@@ -156,6 +220,8 @@ export default function DashboardPage() {
         onManualRefresh={syncAll}
         isLoading={isLoading}
         lastSyncedUtc={lastSyncedUtc}
+        authSession={authSession}
+        onLogout={handleLogout}
       />
 
       <main className="mx-auto max-w-[1440px] space-y-5 px-4 py-5 sm:px-6">
@@ -167,6 +233,13 @@ export default function DashboardPage() {
         )}
 
         <MetricsStrip metrics={metrics} onJumpApprovals={() => setActiveTab("approvals")} />
+
+        {activeTab === "agent" && (
+          <AgentConsole
+            onAfterRun={syncAll}
+            onJumpApprovals={() => setActiveTab("approvals")}
+          />
+        )}
 
         {activeTab === "feed" && (
           <div className="grid grid-cols-1 gap-5 xl:grid-cols-12">
@@ -197,7 +270,11 @@ export default function DashboardPage() {
         )}
 
         {activeTab === "approvals" && (
-          <ApprovalInbox approvals={approvals} onDecide={handleApprovalDecision} />
+          <ApprovalInbox
+            approvals={approvals}
+            authSession={authSession}
+            onDecide={handleApprovalDecision}
+          />
         )}
 
         {activeTab === "timeline" && (

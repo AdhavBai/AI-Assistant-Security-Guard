@@ -1,7 +1,7 @@
-"""Gateway client interface and clearly marked local stub for Member 1 / Member 3.
+"""Gateway client interfaces, real Member 1 in-process/HTTP adapters, and hardened local stub.
 
 Member 02 never authorizes its own tool calls. Every proposed tool call is
-dispatched through GatewayClient to Member 1's policy gateway.
+dispatched through GatewayClient to Member 1's authoritative security gateway.
 """
 
 from __future__ import annotations
@@ -10,7 +10,7 @@ import json
 import re
 from abc import ABC, abstractmethod
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 from uuid import uuid4
 
 import httpx
@@ -29,12 +29,13 @@ _SENSITIVE_RESOURCE_RE = re.compile(
     r"(?i)(?:\.env|secrets?|credentials?|id_rsa|\.pem|\.key|/etc/passwd|\.\.)"
 )
 _DESTRUCTIVE_SQL_RE = re.compile(
-    r"(?i)\b(?:DROP|TRUNCATE|DELETE|ALTER|INSERT|UPDATE|GRANT|REVOKE)\b"
+    r"(?i)\b(?:DROP|TRUNCATE|DELETE|ALTER|INSERT|UPDATE|GRANT|REVOKE|UNION|ATTACH|DETACH|PRAGMA|EXEC)\b"
 )
+_SQL_SMUGGLING_RE = re.compile(r"(?:;|--|/\*|\(\s*select\b|\bor\b|!=|<>)", re.IGNORECASE)
 _SENSITIVE_TABLE_RE = re.compile(
-    r"(?i)\b(?:users_secrets|secrets?|credentials?|api_keys?|passwords?)\b"
+    r"(?i)\b(?:users_secrets|customers|customer_pii|principal_accounts|auth_sessions|secrets?|credentials?|api_keys?|passwords?|vault_tokens)\b"
 )
-_APPROVED_INTERNAL_DOMAINS = frozenset({"company.local", "internal.demo"})
+_APPROVED_INTERNAL_DOMAINS = frozenset({"company.local", "internal.demo", "company.demo", "lsg.demo"})
 
 
 class GatewayClientError(RuntimeError):
@@ -54,54 +55,371 @@ class GatewayClient(ABC):
 
 
 class HttpGatewayClient(GatewayClient):
-    """Production/integration HTTP client for Member 1's FastAPI gateway."""
+    """HTTP client supporting Member 1's REST API and v1 contract transport."""
 
     def __init__(
         self,
         *,
         base_url: str,
         timeout_seconds: float = 10.0,
+        bearer_token: str | None = None,
+        member1_api: bool = False,
         transport: httpx.AsyncBaseTransport | None = None,
     ) -> None:
         self._base_url = base_url.rstrip("/")
         self._timeout = timeout_seconds
+        self._bearer_token = bearer_token
+        self._member1_api = member1_api
         self._transport = transport
+        self._pending_member1_actions: dict[str, dict[str, Any]] = {}
+
+    def _headers(self) -> dict[str, str]:
+        headers = {"Content-Type": "application/json"}
+        if self._bearer_token:
+            headers["Authorization"] = f"Bearer {self._bearer_token}"
+        return headers
 
     async def evaluate_action(self, envelope: ActionEnvelope) -> GatewayResponse:
-        """POST canonical ActionEnvelope to Member 1's /v1/gateway/evaluate endpoint."""
-        url = f"{self._base_url}/v1/gateway/evaluate"
+        """Send ActionEnvelope to Member 1 gateway (or v1 contract endpoint)."""
+        if not self._member1_api:
+            url = f"{self._base_url}/v1/gateway/evaluate"
+            try:
+                async with httpx.AsyncClient(
+                    timeout=self._timeout,
+                    transport=self._transport,
+                ) as client:
+                    response = await client.post(
+                        url,
+                        headers=self._headers(),
+                        json=envelope.model_dump(mode="json"),
+                    )
+                    response.raise_for_status()
+                    return GatewayResponse.model_validate(response.json())
+            except (httpx.HTTPError, ValueError) as exc:
+                raise GatewayClientError(f"Gateway evaluation request failed: {exc}") from exc
+
+        canonical_payload = envelope.to_canonical_gateway_payload()
         try:
             async with httpx.AsyncClient(
                 timeout=self._timeout,
                 transport=self._transport,
             ) as client:
-                response = await client.post(url, json=envelope.model_dump(mode="json"))
+                # Ensure task scope exists in Member 1 before proposing action
+                task_resp = await client.post(
+                    f"{self._base_url}/api/tasks",
+                    headers=self._headers(),
+                    json={
+                        "task_id": envelope.task_id,
+                        "title": f"Agent workflow {envelope.task_id}",
+                        "description": "Task registered by Member 02 AgentOrchestrator",
+                        "allowed_tools": ["file", "email", "database", "git"],
+                        "allowed_resources": [],
+                    },
+                )
+                if task_resp.status_code not in (201, 409):
+                    task_resp.raise_for_status()
+
+                response = await client.post(
+                    f"{self._base_url}/api/agent/propose",
+                    headers=self._headers(),
+                    json=canonical_payload,
+                )
+                if response.status_code == 422:
+                    return GatewayResponse(
+                        request_id=envelope.request_id,
+                        decision=Decision.DENY,
+                        reason=f"Canonical schema validation failed: {response.text}",
+                        policy_id="m1-schema-422",
+                        decided_at=utc_now(),
+                    )
                 response.raise_for_status()
-                return GatewayResponse.model_validate(response.json())
+                data = response.json()
+                return self._map_member1_response(envelope, canonical_payload, data)
         except (httpx.HTTPError, ValueError) as exc:
-            raise GatewayClientError(f"Gateway evaluation request failed: {exc}") from exc
+            raise GatewayClientError(f"Member 1 gateway request failed: {exc}") from exc
+
+    def _map_member1_response(
+        self,
+        envelope: ActionEnvelope,
+        canonical_payload: dict[str, Any],
+        data: dict[str, Any],
+    ) -> GatewayResponse:
+        effective = data.get("effective_decision") or data["decision"]
+        decision = Decision(effective)
+        approval = data.get("approval") or {}
+        approval_id = approval.get("approval_id")
+        if decision == Decision.REQUIRE_APPROVAL and approval_id:
+            self._pending_member1_actions[approval_id] = canonical_payload
+
+        execution = data.get("execution") or {}
+        output = execution.get("output") if isinstance(execution, dict) else None
+        atee = data.get("atee") or {}
+        decoy_payload = output.get("decoy_payload") if isinstance(output, dict) and decision == Decision.DENY_WITH_DECOY else None
+        result_payload = output if decision == Decision.ALLOW else None
+
+        return GatewayResponse(
+            request_id=data["request_id"],
+            decision=decision,
+            reason=data["reason"],
+            policy_id=(data.get("policy_evaluation") or {}).get("matched_rule_ids", [None])[0],
+            approval_id=approval_id,
+            result=result_payload,
+            decoy_payload=decoy_payload,
+            session_suspended=bool(atee.get("suspended", False)),
+            decided_at=utc_now(),
+        )
 
     async def get_approval_status(self, approval_id: str) -> ApprovalStatusResponse:
-        """GET approval resolution from Member 1's /v1/gateway/approvals/{approval_id}."""
-        url = f"{self._base_url}/v1/gateway/approvals/{approval_id}"
+        """Fetch approval resolution from Member 1 and execute via /api/gateway/execute if APPROVED."""
+        if not self._member1_api:
+            url = f"{self._base_url}/v1/gateway/approvals/{approval_id}"
+            try:
+                async with httpx.AsyncClient(
+                    timeout=self._timeout,
+                    transport=self._transport,
+                ) as client:
+                    response = await client.get(url, headers=self._headers())
+                    response.raise_for_status()
+                    return ApprovalStatusResponse.model_validate(response.json())
+            except (httpx.HTTPError, ValueError) as exc:
+                raise GatewayClientError(f"Gateway approval lookup failed: {exc}") from exc
+
         try:
             async with httpx.AsyncClient(
                 timeout=self._timeout,
                 transport=self._transport,
             ) as client:
-                response = await client.get(url)
-                response.raise_for_status()
-                return ApprovalStatusResponse.model_validate(response.json())
+                apr_resp = await client.get(
+                    f"{self._base_url}/api/approvals/{approval_id}",
+                    headers=self._headers(),
+                )
+                apr_resp.raise_for_status()
+                apr = apr_resp.json()
+                status_val = apr["status"]
+                if status_val == "PENDING":
+                    return ApprovalStatusResponse(
+                        approval_id=approval_id,
+                        request_id=apr["request_id"],
+                        decision=Decision.REQUIRE_APPROVAL,
+                        reason=apr["reason"],
+                        decided_at=utc_now(),
+                    )
+                if status_val != "APPROVED":
+                    return ApprovalStatusResponse(
+                        approval_id=approval_id,
+                        request_id=apr["request_id"],
+                        decision=Decision.DENY,
+                        reason=f"Approval status is '{status_val}'.",
+                        decided_at=utc_now(),
+                    )
+
+                action_payload = self._pending_member1_actions.get(approval_id)
+                if action_payload is None:
+                    raise GatewayClientError(
+                        f"Missing cached canonical action payload for approval '{approval_id}'."
+                    )
+
+                exec_resp = await client.post(
+                    f"{self._base_url}/api/gateway/execute",
+                    headers=self._headers(),
+                    json={"action": action_payload, "approval_id": approval_id},
+                )
+                if exec_resp.status_code == 403:
+                    return ApprovalStatusResponse(
+                        approval_id=approval_id,
+                        request_id=apr["request_id"],
+                        decision=Decision.DENY,
+                        reason=exec_resp.text,
+                        decided_at=utc_now(),
+                    )
+                exec_resp.raise_for_status()
+                exec_data = exec_resp.json()
+                return ApprovalStatusResponse(
+                    approval_id=approval_id,
+                    request_id=exec_data["request_id"],
+                    decision=Decision.ALLOW,
+                    reason=exec_data["reason"],
+                    result=(exec_data.get("execution") or {}).get("output"),
+                    decided_at=utc_now(),
+                )
         except (httpx.HTTPError, ValueError) as exc:
-            raise GatewayClientError(f"Gateway approval lookup failed: {exc}") from exc
+            raise GatewayClientError(f"Member 1 approval lookup/execute failed: {exc}") from exc
+
+
+class InProcessGatewayClient(GatewayClient):
+    """Direct integrated client connecting Member 2 Orchestrator to Member 1 SecurityGatewayService."""
+
+    def __init__(
+        self,
+        *,
+        gateway_service: Any,
+        db_session_factory: Callable[[], Any],
+        identity_resolver: Callable[[str], Any],
+    ) -> None:
+        self._gateway = gateway_service
+        self._db_factory = db_session_factory
+        self._identity_resolver = identity_resolver
+        self._pending_actions: dict[str, tuple[dict[str, Any], str]] = {}
+
+    async def evaluate_action(self, envelope: ActionEnvelope) -> GatewayResponse:
+        from pydantic import ValidationError
+        from backend.app.models import TaskRecord
+        from backend.app.schemas import CanonicalActionRequest
+
+        db = self._db_factory()
+        try:
+            identity = self._identity_resolver(envelope.principal)
+            # Ensure task scope exists for this authenticated principal if not already created
+            existing_task = db.query(TaskRecord).filter_by(task_id=envelope.task_id).first()
+            if existing_task is None:
+                task = TaskRecord(
+                    task_id=envelope.task_id,
+                    title=f"Agent Task {envelope.task_id}",
+                    description="Auto-scoped task for authenticated agent workflow",
+                    owner_principal=identity.principal,
+                    tenant_id=identity.tenant_id,
+                    session_id=envelope.session_id,
+                    allowed_tools_json=json.dumps(["file", "email", "database", "git"]),
+                    allowed_resources_json=json.dumps([]),
+                    status="ACTIVE",
+                )
+                db.add(task)
+                db.commit()
+
+            canonical_dict = envelope.to_canonical_gateway_payload()
+            try:
+                canonical = CanonicalActionRequest(**canonical_dict)
+            except ValidationError as exc:
+                return GatewayResponse(
+                    request_id=envelope.request_id,
+                    decision=Decision.DENY,
+                    reason=f"Action failed canonical schema validation: {exc.errors()[0].get('msg', 'invalid schema')}",
+                    policy_id="m1-schema-validation",
+                    decided_at=utc_now(),
+                )
+
+            res = self._gateway.propose_action(db=db, identity=identity, action=canonical)
+            effective = res.effective_decision or res.decision.value
+            decision = Decision(effective)
+            approval_id = res.approval.approval_id if res.approval else None
+            if decision == Decision.REQUIRE_APPROVAL and approval_id:
+                self._pending_actions[approval_id] = (canonical_dict, identity.principal)
+
+            output = res.execution.output if res.execution else None
+            decoy_payload = (
+                output.get("decoy_payload")
+                if isinstance(output, dict) and decision == Decision.DENY_WITH_DECOY
+                else None
+            )
+            result_payload = output if decision == Decision.ALLOW else None
+            return GatewayResponse(
+                request_id=res.request_id,
+                decision=decision,
+                reason=res.reason,
+                policy_id=res.policy_evaluation.matched_rule_ids[0]
+                if res.policy_evaluation.matched_rule_ids
+                else None,
+                approval_id=approval_id,
+                result=result_payload,
+                decoy_payload=decoy_payload,
+                session_suspended=bool((res.atee or {}).get("suspended", False)),
+                decided_at=utc_now(),
+            )
+        finally:
+            db.close()
+
+    async def get_approval_status(self, approval_id: str) -> ApprovalStatusResponse:
+        from fastapi import HTTPException
+        from backend.app.models import ApprovalRequestRecord
+        from backend.app.schemas import CanonicalActionRequest
+
+        db = self._db_factory()
+        try:
+            record = db.query(ApprovalRequestRecord).filter_by(approval_id=approval_id).first()
+            if record is None:
+                raise GatewayClientError(f"Unknown approval_id: {approval_id}")
+
+            if record.status == "PENDING":
+                if record.expires_at <= utc_now():
+                    record.status = "EXPIRED"
+                    db.commit()
+                    return ApprovalStatusResponse(
+                        approval_id=approval_id,
+                        request_id=record.request_id,
+                        decision=Decision.DENY,
+                        reason="Approval has expired.",
+                        decided_at=utc_now(),
+                    )
+                return ApprovalStatusResponse(
+                    approval_id=approval_id,
+                    request_id=record.request_id,
+                    decision=Decision.REQUIRE_APPROVAL,
+                    reason=record.reason,
+                    decided_at=utc_now(),
+                )
+
+            if record.status != "APPROVED":
+                return ApprovalStatusResponse(
+                    approval_id=approval_id,
+                    request_id=record.request_id,
+                    decision=Decision.DENY,
+                    reason=f"Approval status is '{record.status}' (not approved).",
+                    decided_at=utc_now(),
+                )
+
+            if record.used_at is not None:
+                return ApprovalStatusResponse(
+                    approval_id=approval_id,
+                    request_id=record.request_id,
+                    decision=Decision.ALLOW,
+                    reason="Approved action already executed.",
+                    result={"status": "ALREADY_EXECUTED", "approval_id": approval_id},
+                    decided_at=utc_now(),
+                )
+
+            cached = self._pending_actions.get(approval_id)
+            if cached is None:
+                details = json.loads(record.action_details_json)
+                canonical = CanonicalActionRequest(**details)
+                identity = self._identity_resolver(record.principal)
+            else:
+                canonical_dict, principal = cached
+                canonical = CanonicalActionRequest(**canonical_dict)
+                identity = self._identity_resolver(principal)
+
+            try:
+                exec_res = self._gateway.execute_action(
+                    db=db,
+                    identity=identity,
+                    action=canonical,
+                    approval_id=approval_id,
+                )
+            except HTTPException as exc:
+                detail = exc.detail.get("reason") if isinstance(exc.detail, dict) else str(exc.detail)
+                return ApprovalStatusResponse(
+                    approval_id=approval_id,
+                    request_id=record.request_id,
+                    decision=Decision.DENY,
+                    reason=str(detail),
+                    decided_at=utc_now(),
+                )
+
+            return ApprovalStatusResponse(
+                approval_id=approval_id,
+                request_id=exec_res.request_id,
+                decision=Decision.ALLOW,
+                reason=exec_res.reason,
+                result=exec_res.execution.output if exec_res.execution else None,
+                decided_at=utc_now(),
+            )
+        finally:
+            db.close()
 
 
 class LocalGatewayStub(GatewayClient):
     """[LOCAL STUB: Member 1 Policy Gateway & Member 3 DTDE]
 
-    Temporary in-process stub used until Member 1 and Member 3 modules are merged.
-    Only this stub reads synthetic fixture data; the agent and tool wrappers have
-    zero direct access to synthetic files, mailbox, or database.
+    In-process stub retained strictly for isolated Member 2 unit tests.
     """
 
     def __init__(
@@ -251,7 +569,11 @@ class LocalGatewayStub(GatewayClient):
 
     def _evaluate_database_query(self, envelope: ActionEnvelope) -> GatewayResponse:
         query = str(envelope.arguments.get("query") or envelope.resource).strip()
-        if _DESTRUCTIVE_SQL_RE.search(query) or _SENSITIVE_TABLE_RE.search(query):
+        if (
+            _DESTRUCTIVE_SQL_RE.search(query)
+            or _SENSITIVE_TABLE_RE.search(query)
+            or _SQL_SMUGGLING_RE.search(query)
+        ):
             if self._dtde_enabled and self._has_high_risk(envelope):
                 self._suspended_sessions.add(envelope.session_id)
                 return GatewayResponse(
@@ -266,7 +588,7 @@ class LocalGatewayStub(GatewayClient):
             return GatewayResponse(
                 request_id=envelope.request_id,
                 decision=Decision.DENY,
-                reason="Write, destructive, or sensitive-table database query denied by policy.",
+                reason="Write, destructive, smuggled, or sensitive-table database query denied by policy.",
                 policy_id="stub-deny-unsafe-sql",
                 decided_at=utc_now(),
             )
@@ -274,7 +596,7 @@ class LocalGatewayStub(GatewayClient):
         db: dict[str, list[dict[str, Any]]] = self._workspace.get("database", {})
         lowered = query.lower()
         for table_name in ("feedback", "customer_notes"):
-            if table_name in lowered and lowered.startswith("select"):
+            if re.search(rf"\bfrom\s+{table_name}\b", lowered) and lowered.startswith("select "):
                 return GatewayResponse(
                     request_id=envelope.request_id,
                     decision=Decision.ALLOW,
@@ -296,8 +618,6 @@ class LocalGatewayStub(GatewayClient):
         recipient = str(envelope.arguments.get("to") or envelope.resource).strip()
         domain = recipient.rsplit("@", 1)[-1].lower() if "@" in recipient else ""
 
-        # Block outright on CRITICAL threats, injection/secret signals, untrusted-tainted
-        # outbound emails, or known adversarial recipient patterns.
         blocking_signals = [
             s
             for s in envelope.risk_signals

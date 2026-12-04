@@ -2,21 +2,33 @@
 
 from contextlib import asynccontextmanager
 import json
+from pathlib import Path
+import sys
 from typing import Any
 import uuid
+
+_ROOT_DIR = Path(__file__).resolve().parents[3]
+_M3_SRC = _ROOT_DIR / "member3-atee-dtde-killswitch" / "src"
+for _path_entry in (str(_ROOT_DIR), str(_M3_SRC)):
+    if _path_entry not in sys.path:
+        sys.path.insert(0, _path_entry)
 
 from fastapi import Depends, FastAPI, HTTPException, Request, status
 from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from fastapi.security import HTTPAuthorizationCredentials
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from backend.app.auth import (
     AuthenticatedPrincipal,
     authenticate_user,
+    bearer_scheme,
     get_current_principal,
     require_roles,
+    revoke_session,
     seed_demo_accounts,
 )
 from backend.app.config import get_settings
@@ -44,12 +56,36 @@ from backend.app.schemas import (
     TaskResponse,
     ToolEnum,
 )
+from backend.app.unified_v1 import build_agent_orchestrator, router as unified_v1_router
 from backend.app.utils.security import redact_sensitive_data
+from member3_incident_response.config import Settings as M3Settings
+from member3_incident_response.service import IncidentResponseService
 
 
 settings = get_settings()
 logger = configure_logging(settings.log_level)
-_gateway_service = SecurityGatewayService(workspace_root=settings.workspace_root)
+
+_m3_db_url = settings.database_url if settings.database_url.startswith("sqlite:///") else "sqlite:///./lsg_unified.db"
+_m3_settings = M3Settings(
+    env=settings.app_env,
+    log_level=settings.log_level,
+    database_url=_m3_db_url,
+    atee_check_interval_seconds=settings.atee_check_interval_seconds,
+    atee_intensive_window_seconds=settings.atee_intensive_window_seconds,
+    atee_extended_window_seconds=settings.atee_extended_window_seconds,
+    atee_start_background_worker=settings.atee_start_background_worker,
+    dtde_enabled=settings.dtde_enabled,
+    dtde_default_policy_allow_decoy=settings.dtde_default_policy_allow_decoy,
+    recovery_authorized_reviewers=("demo_reviewer", "demo_admin", "sec-reviewer-01", "admin-reviewer-01"),
+    recovery_default_allowed_tools=("file.read", "file"),
+)
+_incident_service = IncidentResponseService(settings=_m3_settings)
+_gateway_service = SecurityGatewayService(
+    workspace_root=settings.workspace_root,
+    incident_service=_incident_service,
+)
+_agent_orchestrator = build_agent_orchestrator(_gateway_service)
+_incident_service.attach_lifecycle_hook(_agent_orchestrator)
 
 
 def get_gateway_service() -> SecurityGatewayService:
@@ -62,7 +98,7 @@ def initialize_application_state(db: Session) -> None:
     init_db(bind_engine := db.get_bind())
     _ = bind_engine
     (settings.workspace_root / "approved").mkdir(parents=True, exist_ok=True)
-    if settings.seed_demo_data:
+    if settings.seed_demo_data and settings.app_env != "production":
         seed_demo_accounts(db)
         seed_demo_policies(db)
 
@@ -75,16 +111,39 @@ async def lifespan(app: FastAPI):
         initialize_application_state(db)
     finally:
         db.close()
-    logger.info("Live Security Guard backend initialized.")
-    yield
+    if _m3_settings.atee_start_background_worker:
+        await _incident_service.scheduler.start()
+    logger.info("Live Security Guard unified backend initialized (Members 1-4).")
+    try:
+        yield
+    finally:
+        await _incident_service.scheduler.stop()
+        _incident_service.close()
 
+
+_expose_docs = not (settings.app_env == "production" and not settings.debug)
 
 app = FastAPI(
     title=settings.app_name,
     version=settings.app_version,
-    description="Member 1 Runtime Security Gateway enforcing deterministic policies between AI agents and tools.",
+    description="Unified Live Security Guard runtime enforcing deterministic policies, agent isolation, ATEE/DTDE, and audit/approval workflows.",
     lifespan=lifespan,
+    docs_url="/docs" if _expose_docs else None,
+    redoc_url="/redoc" if _expose_docs else None,
+    openapi_url="/openapi.json" if _expose_docs else None,
 )
+app.state.gateway_service = _gateway_service
+app.state.incident_service = _incident_service
+app.state.agent_orchestrator = _agent_orchestrator
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=settings.cors_origins,
+    allow_credentials=True,
+    allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
+    allow_headers=["Authorization", "Content-Type"],
+)
+app.include_router(unified_v1_router)
 
 
 @app.exception_handler(RequestValidationError)
@@ -186,6 +245,19 @@ def read_current_identity(
         tenant_id=identity.tenant_id,
         session_id=identity.session_id,
     )
+
+
+@app.post("/api/auth/logout", tags=["Authentication"])
+def logout(
+    credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
+    identity: AuthenticatedPrincipal = Depends(get_current_principal),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    """Revoke the active Bearer authentication session."""
+    _ = identity
+    if credentials is not None and credentials.credentials:
+        revoke_session(db, credentials.credentials)
+    return {"logged_out": True}
 
 
 # ---------------------------------------------------------------------------
@@ -381,8 +453,8 @@ def list_approvals(
     identity: AuthenticatedPrincipal = Depends(get_current_principal),
     db: Session = Depends(get_db),
 ) -> list[ApprovalRequestResponse]:
-    """List approval requests (REVIEWER/ADMIN see all; USER/AGENT see own)."""
-    query = db.query(ApprovalRequestRecord)
+    """List approval requests (tenant-isolated; REVIEWER/ADMIN see tenant-wide, USER/AGENT see own)."""
+    query = db.query(ApprovalRequestRecord).filter(ApprovalRequestRecord.tenant_id == identity.tenant_id)
     if identity.role not in (RoleEnum.REVIEWER, RoleEnum.ADMIN):
         query = query.filter(ApprovalRequestRecord.principal == identity.principal)
     if status_filter is not None:
@@ -399,7 +471,7 @@ def get_approval(
 ) -> ApprovalRequestResponse:
     """Retrieve a single approval request by ID."""
     record = db.query(ApprovalRequestRecord).filter_by(approval_id=approval_id).first()
-    if record is None:
+    if record is None or record.tenant_id != identity.tenant_id:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Approval request not found.")
     if identity.role not in (RoleEnum.REVIEWER, RoleEnum.ADMIN) and record.principal != identity.principal:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Not authorized to view this approval.")
@@ -429,9 +501,9 @@ def list_security_events(
     identity: AuthenticatedPrincipal = Depends(get_current_principal),
     db: Session = Depends(get_db),
 ) -> list[SecurityEvent]:
-    """Return structured security events for Member 3 (ATEE/DTDE) and Member 4 (Audit/Dashboard)."""
+    """Return tenant-isolated structured security events for Member 3 (ATEE/DTDE) and Member 4 (Audit/Dashboard)."""
     bounded_limit = max(1, min(limit, 500))
-    query = db.query(SecurityEventRecord)
+    query = db.query(SecurityEventRecord).filter(SecurityEventRecord.tenant_id == identity.tenant_id)
     if identity.role not in (RoleEnum.REVIEWER, RoleEnum.ADMIN):
         query = query.filter(SecurityEventRecord.principal == identity.principal)
     records = query.order_by(SecurityEventRecord.created_at.desc()).limit(bounded_limit).all()

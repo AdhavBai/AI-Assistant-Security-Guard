@@ -79,6 +79,8 @@ class AgentService:
             self.gateway = HttpGatewayClient(
                 base_url=self.settings.gateway_base_url,
                 timeout_seconds=self.settings.gateway_timeout_seconds,
+                bearer_token=self.settings.gateway_bearer_token or None,
+                member1_api=True,
             )
 
         if planner is not None:
@@ -103,8 +105,8 @@ class AgentService:
         )
 
     def resolve_principal(self, header_principal: str | None) -> str:
-        """Resolve authenticated principal server-side (never from model input)."""
-        if header_principal and header_principal.strip():
+        """Resolve principal: only trust header in explicit local stub test mode; otherwise use configured server identity."""
+        if self.settings.use_local_gateway_stub and header_principal and header_principal.strip():
             return header_principal.strip()
         return self.settings.default_principal
 

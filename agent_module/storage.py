@@ -54,6 +54,7 @@ class TaskStateStore:
                     task_id TEXT PRIMARY KEY,
                     session_id TEXT NOT NULL,
                     principal TEXT NOT NULL,
+                    tenant_id TEXT NOT NULL DEFAULT 'tenant_alpha',
                     status TEXT NOT NULL,
                     pending_approval_id TEXT,
                     pending_request_id TEXT,
@@ -95,10 +96,10 @@ class TaskStateStore:
             conn.execute(
                 """
                 INSERT INTO agent_tasks (
-                    task_id, session_id, principal, status,
+                    task_id, session_id, principal, tenant_id, status,
                     pending_approval_id, pending_request_id,
                     payload_json, created_at, updated_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT(task_id) DO UPDATE SET
                     status = excluded.status,
                     pending_approval_id = excluded.pending_approval_id,
@@ -110,6 +111,7 @@ class TaskStateStore:
                     redact_text(task_id),
                     redact_text(session_id),
                     redact_text(principal),
+                    "tenant_alpha",
                     status,
                     pending_approval_id,
                     pending_request_id,

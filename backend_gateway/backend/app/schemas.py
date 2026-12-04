@@ -247,12 +247,18 @@ class ApprovalRequestResponse(BaseModel):
     approval_id: str
     request_id: str
     task_id: str
+    session_id: str | None = None
+    incident_id: str | None = None
+    tenant_id: str | None = None
     principal: str
     agent_id: str
     tool: str
     operation: str
     resource: str
     action_details: dict[str, Any]
+    action_digest: str | None = None
+    consequence: str | None = None
+    approver_context: str | None = None
     reason: str
     status: ApprovalStatusEnum
     created_at: datetime
@@ -313,11 +319,14 @@ class GatewayDecisionResponse(BaseModel):
     principal: str
     role: RoleEnum
     decision: DecisionEnum
+    effective_decision: str | None = None
     reason: str
     policy_evaluation: PolicyEvaluationResult
     approval: ApprovalRequestResponse | None = None
     execution: ExecutionResult | None = None
     security_event: SecurityEvent
+    atee: dict[str, Any] | None = None
+    dtde: dict[str, Any] | None = None
 
 
 class GatewayExecuteRequest(BaseModel):

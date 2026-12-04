@@ -212,7 +212,11 @@ class ApprovalService:
                 decided_by=payload.approver_principal,
                 decision_comment=payload.comment,
             )
-            assert updated is not None
+            if updated is None:
+                raise HTTPException(
+                    status_code=status.HTTP_409_CONFLICT,
+                    detail="Approval replay rejected: approval was already decided concurrently.",
+                )
             envelope = ActionEnvelope(
                 request_id=existing.request_id,
                 task_id=existing.task_id,
@@ -270,7 +274,11 @@ class ApprovalService:
             decided_by=payload.approver_principal,
             decision_comment=payload.comment,
         )
-        assert updated is not None
+        if updated is None:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Approval replay rejected: approval was already decided concurrently.",
+            )
         audit_record = self.audit_service.record_event(
             AuditEventCreate(
                 request_id=existing.request_id,

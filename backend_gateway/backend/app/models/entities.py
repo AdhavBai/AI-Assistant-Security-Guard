@@ -1,6 +1,6 @@
-"""SQLAlchemy ORM models for Member 1 gateway, auth, tasks, approvals, and policies."""
+"""SQLAlchemy ORM models for the unified Live Security Guard database."""
 
-from sqlalchemy import Boolean, ForeignKey, Integer, String, Text
+from sqlalchemy import Boolean, Float, ForeignKey, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from backend.app.database import Base, UTCDateTime, utc_now
@@ -89,13 +89,21 @@ class ApprovalRequestRecord(Base):
     approval_id: Mapped[str] = mapped_column(String(64), unique=True, nullable=False, index=True)
     request_id: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
     task_id: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
+    session_id: Mapped[str] = mapped_column(String(64), nullable=False, default="sess_default", index=True)
+    incident_id: Mapped[str] = mapped_column(String(64), nullable=False, default="inc_default", index=True)
+    tenant_id: Mapped[str] = mapped_column(String(64), nullable=False, default="tenant_alpha", index=True)
     principal: Mapped[str] = mapped_column(String(100), nullable=False, index=True)
     agent_id: Mapped[str] = mapped_column(String(100), nullable=False)
     tool: Mapped[str] = mapped_column(String(64), nullable=False)
     operation: Mapped[str] = mapped_column(String(64), nullable=False)
     resource: Mapped[str] = mapped_column(String(500), nullable=False)
+    recipients_json: Mapped[str] = mapped_column(Text, nullable=False, default="[]")
+    attachments_json: Mapped[str] = mapped_column(Text, nullable=False, default="[]")
+    query_scope: Mapped[str | None] = mapped_column(Text, nullable=True)
     action_details_json: Mapped[str] = mapped_column(Text, nullable=False)
     action_digest: Mapped[str] = mapped_column(String(128), nullable=False, index=True)
+    consequence: Mapped[str] = mapped_column(Text, nullable=False, default="External or privileged action requires reviewer confirmation.")
+    approver_context: Mapped[str] = mapped_column(String(120), nullable=False, default="SecOps Reviewer")
     reason: Mapped[str] = mapped_column(Text, nullable=False)
     status: Mapped[str] = mapped_column(String(32), nullable=False, default="PENDING", index=True)
     decided_by: Mapped[str | None] = mapped_column(String(100), nullable=True)
@@ -107,7 +115,7 @@ class ApprovalRequestRecord(Base):
 
 
 class SecurityEventRecord(Base):
-    """Structured gateway security event record (integration interface for Members 3 & 4)."""
+    """Unified structured security & audit event record shared across Members 1, 2, 3 & 4."""
 
     __tablename__ = "security_events"
 
@@ -115,18 +123,52 @@ class SecurityEventRecord(Base):
     event_id: Mapped[str] = mapped_column(String(64), unique=True, nullable=False, index=True)
     event_type: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
     severity: Mapped[str] = mapped_column(String(16), nullable=False, index=True)
-    decision: Mapped[str] = mapped_column(String(32), nullable=False)
+    decision: Mapped[str] = mapped_column(String(32), nullable=False, index=True)
     request_id: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
     task_id: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
-    session_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    session_id: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
+    incident_id: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
+    tenant_id: Mapped[str] = mapped_column(String(64), nullable=False, default="tenant_alpha", index=True)
+    correlation_stage: Mapped[str] = mapped_column(String(32), nullable=False, default="POLICY_DECISION", index=True)
     approval_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
-    principal: Mapped[str] = mapped_column(String(100), nullable=False)
+    principal: Mapped[str] = mapped_column(String(100), nullable=False, index=True)
     agent_id: Mapped[str] = mapped_column(String(100), nullable=False)
-    tool: Mapped[str] = mapped_column(String(64), nullable=False)
+    connector_id: Mapped[str] = mapped_column(String(128), nullable=False, default="gateway-broker")
+    tool: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
     operation: Mapped[str] = mapped_column(String(64), nullable=False)
     resource: Mapped[str] = mapped_column(String(500), nullable=False)
+    arguments_redacted_json: Mapped[str] = mapped_column(Text, nullable=False, default="{}")
+    data_labels_json: Mapped[str] = mapped_column(Text, nullable=False, default="[]")
+    source_ids_json: Mapped[str] = mapped_column(Text, nullable=False, default="[]")
+    provenance_json: Mapped[str | None] = mapped_column(Text, nullable=True)
+    policy_version: Mapped[str] = mapped_column(String(64), nullable=False, default="v1.0.0-unified")
     reason: Mapped[str] = mapped_column(Text, nullable=False)
+    safe_next_step: Mapped[str] = mapped_column(Text, nullable=False, default="Inspect policy details in dashboard.")
+    approval_metadata_json: Mapped[str | None] = mapped_column(Text, nullable=True)
+    result_status: Mapped[str] = mapped_column(String(64), nullable=False, default="RECORDED")
+    latency_ms: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
+    incident_status: Mapped[str] = mapped_column(String(32), nullable=False, default="OPEN")
+    atee_json: Mapped[str] = mapped_column(Text, nullable=False, default="{}")
+    dtde_json: Mapped[str] = mapped_column(Text, nullable=False, default="{}")
+    redaction_applied: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     dimensions_json: Mapped[str] = mapped_column(Text, nullable=False, default="{}")
     metadata_json: Mapped[str] = mapped_column(Text, nullable=False, default="{}")
+    created_at: Mapped[UTCDateTime] = mapped_column(UTCDateTime(), nullable=False, default=utc_now, index=True)
+
+
+class AgentTaskStateRecord(Base):
+    """Member 2 AgentOrchestrator task pause/resume persistence stored in the shared DB."""
+
+    __tablename__ = "agent_tasks"
+
+    task_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    session_id: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
+    principal: Mapped[str] = mapped_column(String(100), nullable=False, index=True)
+    tenant_id: Mapped[str] = mapped_column(String(64), nullable=False, default="tenant_alpha", index=True)
+    status: Mapped[str] = mapped_column(String(32), nullable=False)
+    pending_approval_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    pending_request_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    payload_json: Mapped[str] = mapped_column(Text, nullable=False)
     created_at: Mapped[UTCDateTime] = mapped_column(UTCDateTime(), nullable=False, default=utc_now)
+    updated_at: Mapped[UTCDateTime] = mapped_column(UTCDateTime(), nullable=False, default=utc_now)
 

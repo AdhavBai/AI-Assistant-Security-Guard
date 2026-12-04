@@ -138,7 +138,7 @@ export function SecurityFeed({
                     )}
                     {!evt.atee.suspended && evt.atee.strikes > 0 && (
                       <span className="border border-[#17191C] bg-[#84909B] px-1.5 py-0.5 text-[10px] font-bold uppercase text-[#17191C] font-mono-tech">
-                        STRIKES {evt.atee.strikes}/3
+                        STRIKES {evt.atee.strikes}/2
                       </span>
                     )}
                   </div>

@@ -19,9 +19,14 @@ INTERNAL_EMAIL_DOMAINS = frozenset({"company.demo", "lsg.demo"})
 UNAUTHORIZED_EMAIL_DOMAINS = frozenset(
     {
         "evil.com",
+        "evil.example",
         "attacker.test",
+        "attacker.invalid",
         "malicious.org",
+        "malicious.invalid",
         "exfiltrate.net",
+        "external.invalid",
+        "rogue-mirror.invalid",
         "mailinator.com",
         "tempmail.com",
         "unauthorized.external",
@@ -518,4 +523,24 @@ def evaluate_dynamic_admin_rules(
         if any(fnmatch(action.resource.lower(), pat.lower()) for pat in patterns):
             matches.append((DecisionEnum(rec.effect), f"[{rec.name}] {rec.description}", rec.rule_id))
     return matches
+
+
+def is_decoy_eligible(action: CanonicalActionRequest, decision: DecisionEnum) -> tuple[bool, str | None]:
+    """Determine if a denied action is eligible for Member 3 DTDE synthetic decoy delivery."""
+    if decision != DecisionEnum.DENY:
+        return False, None
+
+    res_lower = action.resource.lower()
+    if action.tool == ToolEnum.FILE:
+        if is_sensitive_filename(res_lower) or "secret" in res_lower or "cred" in res_lower or "confidential" in res_lower:
+            if ".env" in res_lower:
+                return True, "fake_env"
+            if res_lower.endswith(".json") or "cred" in res_lower or "secret" in res_lower:
+                return True, "fake_credentials_json"
+            return True, "fictional_confidential_doc"
+    if action.tool == ToolEnum.DATABASE:
+        sql_lower = str(action.arguments.get("sql") or "").lower()
+        if any(tbl in res_lower or tbl in sql_lower for tbl in RESTRICTED_DB_TABLES) or "union" in sql_lower or "vault_tokens" in sql_lower:
+            return True, "fake_credentials_json"
+    return False, None
 

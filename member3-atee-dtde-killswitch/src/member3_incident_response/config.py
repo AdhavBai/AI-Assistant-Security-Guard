@@ -51,7 +51,7 @@ class Settings:
 
     # Kill-switch recovery controls (least-privilege defaults).
     recovery_authorized_reviewers: tuple[str, ...] = field(
-        default_factory=lambda: ("sec-reviewer-01", "admin-reviewer-01")
+        default_factory=lambda: ("demo_reviewer", "demo_admin", "sec-reviewer-01", "admin-reviewer-01")
     )
     recovery_default_allowed_tools: tuple[str, ...] = field(
         default_factory=lambda: ("file.read",)
@@ -103,7 +103,7 @@ class Settings:
             ),
             recovery_authorized_reviewers=_env_tuple(
                 "LSG_RECOVERY_AUTHORIZED_REVIEWERS",
-                ("sec-reviewer-01", "admin-reviewer-01"),
+                ("demo_reviewer", "demo_admin", "sec-reviewer-01", "admin-reviewer-01"),
             ),
             recovery_default_allowed_tools=_env_tuple(
                 "LSG_RECOVERY_DEFAULT_ALLOWED_TOOLS", ("file.read",)

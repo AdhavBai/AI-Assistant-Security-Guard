@@ -150,3 +150,57 @@ export interface ScenarioRunResponse {
   audit_event: AuditEventRecord;
   approval_id?: string | null;
 }
+
+export interface AuthSessionInfo {
+  access_token?: string;
+  principal: string;
+  display_name: string;
+  role: "ADMIN" | "USER" | "AGENT" | "REVIEWER";
+  tenant_id: string;
+  session_id: string;
+  expires_at?: string;
+}
+
+export interface AgentExternalSourceInput {
+  source_id: string;
+  source_type: string;
+  origin: string;
+  content: string;
+  data_labels?: string[];
+}
+
+export interface AgentRiskSignal {
+  signal_id: string;
+  category: string;
+  severity: SeverityLevel;
+  description: string;
+  source_id?: string | null;
+  source_type?: string | null;
+  matched_excerpt?: string | null;
+  detector_type: string;
+}
+
+export interface AgentToolCallResult {
+  request_id: string;
+  tool: string;
+  operation: string;
+  resource: string;
+  decision: DecisionType;
+  safe_message: string;
+  approval_id?: string | null;
+  session_suspended: boolean;
+  risk_signals: AgentRiskSignal[];
+}
+
+export interface AgentRunResult {
+  task_id: string;
+  session_id: string;
+  principal: string;
+  status: "COMPLETED" | "PAUSED_FOR_APPROVAL" | "BLOCKED" | "SUSPENDED";
+  final_response: string;
+  pending_approval_id?: string | null;
+  pending_request_id?: string | null;
+  tool_calls: AgentToolCallResult[];
+  risk_signals: AgentRiskSignal[];
+  created_at: string;
+}

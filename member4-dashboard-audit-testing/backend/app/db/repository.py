@@ -351,13 +351,21 @@ class SQLAlchemyAuditRepository:
         decided_by: str,
         decision_comment: str | None = None,
     ) -> ApprovalRequestRecord | None:
-        row = self.db.get(ApprovalORM, approval_id)
-        if not row:
-            return None
-        row.status = status.value
-        row.decided_at_utc = _utc(decided_at_utc)
-        row.decided_by = decided_by
-        row.decision_comment = decision_comment
+        from sqlalchemy import update
+
+        stmt = (
+            update(ApprovalORM)
+            .where(ApprovalORM.approval_id == approval_id, ApprovalORM.status == ApprovalStatus.PENDING.value)
+            .values(
+                status=status.value,
+                decided_at_utc=_utc(decided_at_utc),
+                decided_by=decided_by,
+                decision_comment=decision_comment,
+            )
+        )
+        result = self.db.execute(stmt)
         self.db.commit()
-        self.db.refresh(row)
-        return self.to_approval_record(row)
+        if result.rowcount != 1:
+            return None
+        row = self.db.get(ApprovalORM, approval_id)
+        return self.to_approval_record(row) if row else None

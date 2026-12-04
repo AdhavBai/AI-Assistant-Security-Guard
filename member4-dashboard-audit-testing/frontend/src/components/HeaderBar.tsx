@@ -1,9 +1,9 @@
 "use client";
 
-import { Activity, Inbox, Pause, Play, RefreshCw, ShieldAlert, Terminal, Timer } from "lucide-react";
-import type { ModuleHealth } from "@/types/security";
+import { Activity, Bot, Inbox, LogOut, Pause, Play, RefreshCw, ShieldAlert, Terminal, Timer } from "lucide-react";
+import type { AuthSessionInfo, ModuleHealth } from "@/types/security";
 
-export type ActiveTab = "feed" | "approvals" | "timeline" | "evaluation";
+export type ActiveTab = "agent" | "feed" | "approvals" | "timeline" | "evaluation";
 
 interface HeaderBarProps {
   activeTab: ActiveTab;
@@ -15,6 +15,8 @@ interface HeaderBarProps {
   onManualRefresh: () => void;
   isLoading: boolean;
   lastSyncedUtc: string | null;
+  authSession: AuthSessionInfo;
+  onLogout: () => void;
 }
 
 export function HeaderBar({
@@ -27,8 +29,11 @@ export function HeaderBar({
   onManualRefresh,
   isLoading,
   lastSyncedUtc,
+  authSession,
+  onLogout,
 }: HeaderBarProps) {
   const tabs: { id: ActiveTab; label: string; icon: React.ReactNode; badge?: number }[] = [
+    { id: "agent", label: "Agent Console", icon: <Bot className="h-4 w-4" /> },
     { id: "feed", label: "Security Feed", icon: <Activity className="h-4 w-4" /> },
     {
       id: "approvals",
@@ -103,6 +108,20 @@ export function HeaderBar({
             >
               <RefreshCw className={`h-3.5 w-3.5 ${isLoading ? "animate-spin" : ""}`} />
               SYNC
+            </button>
+
+            <span className="border border-[#17191C] bg-[#17191C] px-2.5 py-1.5 text-[11px] font-bold text-[#929DA7] font-mono-tech">
+              {authSession.principal} ({authSession.role} &bull; {authSession.tenant_id})
+            </span>
+
+            <button
+              type="button"
+              onClick={onLogout}
+              className="btn-ghost-steel inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-mono-tech"
+              title="Revoke session token and sign out"
+            >
+              <LogOut className="h-3.5 w-3.5" />
+              LOGOUT
             </button>
           </div>
         </div>

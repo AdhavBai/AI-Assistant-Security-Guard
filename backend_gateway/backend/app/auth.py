@@ -179,6 +179,17 @@ def resolve_principal_from_token(db: Session, raw_token: str) -> AuthenticatedPr
     )
 
 
+def revoke_session(db: Session, raw_token: str) -> bool:
+    """Revoke an active Bearer session token on logout."""
+    token_digest = hash_token(raw_token)
+    session = db.query(AuthSession).filter_by(token_hash=token_digest).first()
+    if session is None:
+        return False
+    session.is_revoked = True
+    db.commit()
+    return True
+
+
 def get_current_principal(
     credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
     db: Session = Depends(get_db),

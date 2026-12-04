@@ -6,7 +6,12 @@ import os
 from pathlib import Path
 from typing import Any
 
-from dotenv import dotenv_values
+try:
+    from dotenv import dotenv_values
+except ImportError:  # pragma: no cover
+    def dotenv_values(_path: Path) -> dict[str, str | None]:
+        return {}
+
 from pydantic import BaseModel, Field
 
 
@@ -15,17 +20,18 @@ class Settings(BaseModel):
 
     app_name: str = "live-security-guard-member-02"
     agent_id: str = "agent-mvp-01"
-    default_principal: str = "demo-analyst@company.local"
+    default_principal: str = "demo_agent"
     log_level: str = "INFO"
 
-    use_local_gateway_stub: bool = True
-    gateway_base_url: str = "http://localhost:8001"
+    use_local_gateway_stub: bool = False
+    gateway_base_url: str = "http://127.0.0.1:8000"
     gateway_timeout_seconds: float = 10.0
+    gateway_bearer_token: str = ""
 
-    dtde_enabled: bool = False
-    dtde_base_url: str = "http://localhost:8003"
+    dtde_enabled: bool = True
+    dtde_base_url: str = "http://127.0.0.1:8000"
 
-    database_url: str = "sqlite:///./agent_state.db"
+    database_url: str = "sqlite:///./lsg_unified.db"
 
     planner_mode: str = Field(
         default="deterministic",

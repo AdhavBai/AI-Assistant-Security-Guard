@@ -2,30 +2,30 @@
 
 import { useEffect, useState } from "react";
 import { AlertCircle, CheckCircle2, Clock, ShieldAlert, X, XCircle } from "lucide-react";
-import type { ApprovalRequestRecord } from "@/types/security";
+import type { ApprovalRequestRecord, AuthSessionInfo } from "@/types/security";
 import { ApprovalStatusBadge, formatUtcTime } from "./Badges";
 
 interface ApprovalInboxProps {
   approvals: ApprovalRequestRecord[];
+  authSession: AuthSessionInfo;
   onDecide: (
     approvalId: string,
     payload: {
       decision: "APPROVE" | "REJECT";
-      approver_principal: string;
       expected_payload_sha256: string;
       comment?: string;
     }
   ) => Promise<string>;
 }
 
-export function ApprovalInbox({ approvals, onDecide }: ApprovalInboxProps) {
+export function ApprovalInbox({ approvals, authSession, onDecide }: ApprovalInboxProps) {
   const [selected, setSelected] = useState<ApprovalRequestRecord | null>(null);
   const [comment, setComment] = useState("");
-  const [approverPrincipal, setApproverPrincipal] = useState("secops.duty@company.sim");
   const [simulateTamperedHash, setSimulateTamperedHash] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [feedback, setFeedback] = useState<{ kind: "ok" | "err"; text: string } | null>(null);
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
+  const canApprove = authSession.role === "REVIEWER" || authSession.role === "ADMIN";
 
   useEffect(() => {
     const timer = setInterval(() => setNowMs(Date.now()), 1000);
@@ -46,7 +46,6 @@ export function ApprovalInbox({ approvals, onDecide }: ApprovalInboxProps) {
     try {
       const msg = await onDecide(selected.approval_id, {
         decision,
-        approver_principal: approverPrincipal.trim() || "secops.duty@company.sim",
         expected_payload_sha256: simulateTamperedHash
           ? "0000000000000000000000000000000000000000000000000000000000000000"
           : selected.payload_sha256,
@@ -236,14 +235,16 @@ export function ApprovalInbox({ approvals, onDecide }: ApprovalInboxProps) {
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
                   <label className="mb-1 block text-[11px] font-bold uppercase">
-                    Approver Identity
+                    Authenticated Reviewer (Server-Verified)
                   </label>
-                  <input
-                    type="text"
-                    value={approverPrincipal}
-                    onChange={(e) => setApproverPrincipal(e.target.value)}
-                    className="w-full border-[1.5px] border-[#17191C] bg-[#A6B0B9] px-2.5 py-1.5 text-xs font-mono-tech focus:border-[#FF4B32] focus:outline-none"
-                  />
+                  <div className="w-full border-[1.5px] border-[#17191C] bg-[#84909B] px-2.5 py-1.5 text-xs font-bold font-mono-tech">
+                    {authSession.principal} ({authSession.role})
+                  </div>
+                  {!canApprove && (
+                    <p className="mt-1 text-[10px] font-bold text-[#FF4B32]">
+                      Only REVIEWER or ADMIN roles can approve/reject (backend enforces 403).
+                    </p>
+                  )}
                 </div>
                 <div>
                   <label className="mb-1 block text-[11px] font-bold uppercase">

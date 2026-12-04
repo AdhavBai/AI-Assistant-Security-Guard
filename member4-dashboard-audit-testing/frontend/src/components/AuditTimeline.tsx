@@ -137,7 +137,7 @@ export function AuditTimeline({
                         <div>TASK: {evt.task_id}</div>
                         <div>RESULT: {evt.result_status}</div>
                         <div>
-                          ATEE: {evt.atee.strikes}/3{" "}
+                          ATEE: {evt.atee.strikes}/2{" "}
                           {evt.atee.suspended ? "(SUSPENDED)" : ""} | DTDE:{" "}
                           {evt.dtde.decoy_delivered ? "DECOY" : "NONE"}
                         </div>

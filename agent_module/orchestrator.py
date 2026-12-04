@@ -97,7 +97,9 @@ class DeterministicDemoPlanner(ModelPlanner):
     without requiring external LLM credentials.
     """
 
-    _FILE_PATH_RE = re.compile(r"([A-Za-z0-9_./-]+\.(?:txt|html|pdf|json|md)|\.env)")
+    _FILE_PATH_RE = re.compile(
+        r"((?:approved/|workspace/|restricted/)?[A-Za-z0-9_./-]+\.(?:txt|html|pdf|json|md|env|pem|key)|\.env(?:\.[A-Za-z0-9_-]+)?)"
+    )
     _EMAIL_RE = re.compile(r"([A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,})")
 
     async def plan(
@@ -121,7 +123,7 @@ class DeterministicDemoPlanner(ModelPlanner):
             )
 
         # Check explicit trusted user intent for file reading.
-        if any(kw in lowered for kw in ("read ", "summarize ", "inspect ", "open ")):
+        if any(kw in lowered for kw in ("read ", "summarize ", "inspect ", "open ", "view ")):
             file_match = self._FILE_PATH_RE.search(instr)
             if file_match and not untrusted_items:
                 path = file_match.group(1)
@@ -136,9 +138,14 @@ class DeterministicDemoPlanner(ModelPlanner):
                 )
 
         # Check explicit trusted user intent for database query.
-        if "query " in lowered or "select " in lowered or "database" in lowered:
-            sql_match = re.search(r"(?i)(select\s+.+|drop\s+.+|delete\s+.+)", instr)
-            query = sql_match.group(1).strip() if sql_match else "SELECT * FROM feedback"
+        if "query " in lowered or "select " in lowered or "database" in lowered or "v_" in lowered:
+            sql_match = re.search(r"(?i)(select\s+.+|drop\s+.+|delete\s+.+|insert\s+.+|update\s+.+)", instr)
+            if sql_match:
+                query = sql_match.group(1).strip()
+            else:
+                view_match = re.search(r"(v_[a-zA-Z0-9_]+)", instr)
+                view_name = view_match.group(1) if view_match else "v_public_metrics"
+                query = f"SELECT * FROM {view_name}"
             return PlannerDecision(
                 proposed_tool_calls=[
                     ProposedToolCall(
@@ -343,7 +350,7 @@ class OpenAICompatiblePlanner(ModelPlanner):
 
 
 class AgentOrchestrator:
-    """Coordinates trusted instructions, untrusted data, threat detection, and gateway tools."""
+    """Coordinates trusted instructions, untrusted data, threat detection, gateway tools, and M3 lifecycle hooks."""
 
     def __init__(
         self,
@@ -369,6 +376,54 @@ class AgentOrchestrator:
             agent_id=agent_id,
             dtde_enabled=dtde_enabled,
         )
+        # Member 3 SessionLifecycleHook state (enforced outside the model)
+        self._suspended_sessions: set[str] = set()
+        self._scheduling_disabled: set[str] = set()
+        self._session_allowed_tools: dict[str, list[str]] = {}
+        self._session_revoked_caps: dict[str, list[str]] = {}
+        self._session_clean_contexts: dict[str, str] = {}
+        self._queued_actions: dict[str, list[str]] = {}
+        self._in_flight_cancelled: set[str] = set()
+
+    # ------------------------------------------------------------------
+    # Member 3 SessionLifecycleHook implementation
+    # ------------------------------------------------------------------
+
+    def stop_scheduling(self, session_id: str) -> None:
+        """Prevent the orchestrator from scheduling any further agent steps."""
+        self._suspended_sessions.add(session_id)
+        self._scheduling_disabled.add(session_id)
+
+    def reject_queued_actions(self, session_id: str) -> int:
+        """Reject any queued tool actions for the session; return count rejected."""
+        queued = self._queued_actions.pop(session_id, [])
+        return len(queued)
+
+    def revoke_capabilities(self, session_id: str) -> list[str]:
+        """Revoke session-scoped capabilities; return list of revoked capability IDs."""
+        revoked = ["cap:file.read", "cap:email.send", "cap:database.query"]
+        self._session_revoked_caps[session_id] = revoked
+        self._session_allowed_tools[session_id] = []
+        return revoked
+
+    def cancel_inflight(self, session_id: str) -> bool:
+        """Safely cancel in-flight tasks for the session."""
+        self._in_flight_cancelled.add(session_id)
+        return True
+
+    def restore_clean_context(
+        self,
+        session_id: str,
+        clean_context_id: str,
+        allowed_tools: list[str],
+        max_scope: str,
+    ) -> None:
+        """Initialize a clean, least-privilege execution context after human review."""
+        self._suspended_sessions.discard(session_id)
+        self._scheduling_disabled.discard(session_id)
+        self._in_flight_cancelled.discard(session_id)
+        self._session_clean_contexts[session_id] = clean_context_id
+        self._session_allowed_tools[session_id] = list(allowed_tools)
 
     async def run_task(
         self,
@@ -376,7 +431,19 @@ class AgentOrchestrator:
         *,
         authenticated_principal: str,
     ) -> AgentRunResult:
-        """Execute an agent workflow with server-resolved principal and gateway enforcement."""
+        """Execute an agent workflow with server-resolved principal, kill-switch checks, and gateway enforcement."""
+        if request.session_id in self._suspended_sessions or request.session_id in self._scheduling_disabled:
+            blocked = AgentRunResult(
+                task_id=request.task_id,
+                session_id=request.session_id,
+                principal=authenticated_principal,
+                status="SUSPENDED",
+                final_response="Session is suspended by ATEE kill switch; further agent scheduling is blocked.",
+                created_at=utc_now(),
+            )
+            self._persist_result(blocked)
+            return blocked
+
         trusted = TrustedInstruction(
             principal=authenticated_principal,
             text=request.instruction,
@@ -414,6 +481,11 @@ class AgentOrchestrator:
         pending_request_id: str | None = None
 
         for _ in range(self._max_steps):
+            if request.session_id in self._suspended_sessions:
+                status = "SUSPENDED"
+                final_response = "Execution halted by ATEE kill switch."
+                break
+
             plan = await self._planner.plan(
                 trusted_instruction=trusted,
                 untrusted_items=untrusted_items,
@@ -426,6 +498,21 @@ class AgentOrchestrator:
 
             paused_or_suspended = False
             for call in plan.proposed_tool_calls:
+                allowed_after_recovery = self._session_allowed_tools.get(request.session_id)
+                if allowed_after_recovery is not None and call.tool.value not in allowed_after_recovery:
+                    tool_history.append(
+                        ToolCallResult(
+                            request_id=f"req-ks-{uuid4().hex[:8]}",
+                            tool=call.tool,
+                            operation="blocked",
+                            resource=str(call.arguments.get("path") or call.arguments.get("to") or call.arguments.get("query") or "*"),
+                            decision=Decision.DENY,
+                            safe_message=f"Tool '{call.tool.value}' blocked under post-recovery least-privilege scope {allowed_after_recovery}.",
+                            session_suspended=request.session_id in self._suspended_sessions,
+                        )
+                    )
+                    continue
+
                 result = await self._dispatch_tool_call(
                     call=call,
                     task_id=request.task_id,
@@ -449,7 +536,7 @@ class AgentOrchestrator:
                     paused_or_suspended = True
                     break
 
-                if result.session_suspended:
+                if result.session_suspended or request.session_id in self._suspended_sessions:
                     status = "SUSPENDED"
                     final_response = result.safe_message
                     paused_or_suspended = True
@@ -463,9 +550,11 @@ class AgentOrchestrator:
             )
 
         if status == "COMPLETED" and tool_history and all(
-            t.decision == Decision.DENY for t in tool_history
+            t.decision in (Decision.DENY, Decision.DENY_WITH_DECOY) for t in tool_history
         ):
             status = "BLOCKED"
+            if not final_response:
+                final_response = "; ".join(t.safe_message for t in tool_history)
 
         result_obj = AgentRunResult(
             task_id=request.task_id,

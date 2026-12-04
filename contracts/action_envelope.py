@@ -73,3 +73,65 @@ class ActionEnvelope(BaseModel):
     triggering_source: str | None = None
     risk_signals: list[RiskSignal] = Field(default_factory=list)
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+    def to_canonical_gateway_payload(self) -> dict[str, Any]:
+        """Translate this ActionEnvelope into Member 1's strict CanonicalActionRequest dict."""
+        if self.tool == ToolName.FILE_READ:
+            gateway_tool = "file"
+            gateway_op = self.operation or "read"
+            gateway_args: dict[str, Any] = {}
+            if "encoding" in self.arguments:
+                gateway_args["encoding"] = self.arguments["encoding"]
+            if "max_bytes" in self.arguments:
+                gateway_args["max_bytes"] = self.arguments["max_bytes"]
+        elif self.tool == ToolName.EMAIL_SEND:
+            gateway_tool = "email"
+            gateway_op = self.operation or "send"
+            gateway_args = {
+                "to": self.arguments.get("to", self.resource),
+                "subject": str(self.arguments.get("subject", "")),
+                "body": str(self.arguments.get("body", "")),
+            }
+            if "cc" in self.arguments:
+                gateway_args["cc"] = self.arguments["cc"]
+            if "attachments" in self.arguments:
+                gateway_args["attachments"] = self.arguments["attachments"]
+        elif self.tool == ToolName.DATABASE_QUERY:
+            gateway_tool = "database"
+            gateway_op = self.operation or "query"
+            gateway_args = {}
+            if "view" in self.arguments:
+                gateway_args["view"] = self.arguments["view"]
+            sql_val = self.arguments.get("sql") or self.arguments.get("query")
+            if sql_val:
+                gateway_args["sql"] = str(sql_val)
+            elif not gateway_args.get("view"):
+                gateway_args["view"] = self.resource
+            for opt_key in ("columns", "tenant_id", "limit"):
+                if opt_key in self.arguments:
+                    gateway_args[opt_key] = self.arguments[opt_key]
+        else:
+            gateway_tool = str(self.tool.value).split(".", 1)[0]
+            gateway_op = self.operation
+            gateway_args = dict(self.arguments)
+
+        prov_dict = self.provenance.model_dump(mode="json")
+        prov_dict["session_id"] = self.session_id
+        prov_dict["source_ids"] = list(self.source_ids)
+        prov_dict["triggering_source"] = self.triggering_source
+        prov_dict["untrusted_source"] = self.provenance.untrusted_content_present
+        prov_dict["risk_signals"] = [s.model_dump(mode="json") for s in self.risk_signals]
+
+        return {
+            "request_id": self.request_id,
+            "principal": self.principal,
+            "agent_id": self.agent_id,
+            "tool": gateway_tool,
+            "operation": gateway_op,
+            "resource": self.resource,
+            "arguments": gateway_args,
+            "data_labels": list(self.data_labels),
+            "provenance": prov_dict,
+            "timestamp": self.created_at.isoformat(),
+            "task_id": self.task_id,
+        }

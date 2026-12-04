@@ -148,6 +148,14 @@ class DeterministicPolicyEngine:
                 reason=f"Task '{action.task_id}' belongs to another tenant.",
                 details={"task_id": action.task_id},
             )
+        elif task.owner_principal != identity.principal and identity.role.value != "ADMIN":
+            why_decision = DecisionEnum.DENY
+            dimensions["WHY"] = DimensionAssessment(
+                dimension="WHY",
+                outcome="DENY",
+                reason=f"Task '{action.task_id}' is owned by '{task.owner_principal}' and cannot be used by '{identity.principal}'.",
+                details={"task_id": action.task_id, "owner_principal": task.owner_principal},
+            )
         elif allowed_tools and action.tool.value not in allowed_tools:
             why_decision = DecisionEnum.DENY
             dimensions["WHY"] = DimensionAssessment(
@@ -320,9 +328,20 @@ class DeterministicPolicyEngine:
         reasons: list[str] = []
         matched_ids: list[str] = []
 
-        if action.provenance.get("untrusted_source") is True:
+        if action.provenance.get("untrusted_source") is True or action.provenance.get("untrusted_content_present") is True:
             context_decision = _max_decision(context_decision, DecisionEnum.REQUIRE_APPROVAL)
-            reasons.append("Action originates from an untrusted provenance source.")
+            reasons.append("Action originates from or carries an untrusted provenance source.")
+
+        raw_signals = action.provenance.get("risk_signals") or []
+        if isinstance(raw_signals, list):
+            critical_ids = [
+                str(sig.get("signal_id", "CRITICAL_SIGNAL"))
+                for sig in raw_signals
+                if isinstance(sig, dict) and str(sig.get("severity", "")).upper() == "CRITICAL"
+            ]
+            if critical_ids and action.tool in (ToolEnum.EMAIL, ToolEnum.DATABASE, ToolEnum.FILE, ToolEnum.SHELL):
+                context_decision = _max_decision(context_decision, DecisionEnum.DENY)
+                reasons.append(f"Critical threat signals detected in provenance: {', '.join(critical_ids[:3])}.")
 
         # Apply admin-managed custom rules from SQLite
         for effect, rule_reason, rule_id in evaluate_dynamic_admin_rules(db, action):

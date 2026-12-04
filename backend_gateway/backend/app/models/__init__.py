@@ -1,6 +1,7 @@
 """Database ORM models exported for SQLAlchemy registration."""
 
 from backend.app.models.entities import (
+    AgentTaskStateRecord,
     ApprovalRequestRecord,
     AuthSession,
     PolicyRuleRecord,
@@ -10,6 +11,7 @@ from backend.app.models.entities import (
 )
 
 __all__ = [
+    "AgentTaskStateRecord",
     "ApprovalRequestRecord",
     "AuthSession",
     "PolicyRuleRecord",

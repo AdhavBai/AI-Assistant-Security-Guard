@@ -21,8 +21,8 @@ export function IncidentDrawer({
 }: IncidentDrawerProps) {
   if (!event) {
     return (
-      <aside className="panel-steel flex h-full min-h-[400px] flex-col items-center justify-center p-8 text-center">
-        <ShieldCheck className="h-10 w-10 text-[#17191C]/50" />
+      <aside className="panel-steel empty-state flex h-full min-h-[400px] flex-col items-center justify-center gap-2 p-8 text-center">
+        <span className="empty-state-icon"><ShieldCheck className="h-6 w-6" /></span>
         <p className="mt-3 text-sm font-bold text-[#17191C]">Select an Event to Inspect</p>
         <p className="mt-1 max-w-xs text-xs text-[#17191C]/75">
           View exact tool operation, target resource, untrusted provenance, policy rationale, safe next step, and redacted arguments.

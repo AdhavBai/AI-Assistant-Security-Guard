@@ -90,9 +90,11 @@ export function AuditTimeline({
       {/* Vertical Connected Timeline */}
       <div className="panel-steel p-5">
         {timelineEvents.length === 0 ? (
-          <p className="text-center text-xs font-semibold text-[#17191C]/80">
-            Select a session chip above to inspect its correlated lifecycle events.
-          </p>
+          <div className="empty-state flex flex-col items-center justify-center gap-3 p-8 text-center">
+            <span className="empty-state-icon"><GitCommitHorizontal className="h-6 w-6" /></span>
+            <p className="text-sm font-bold text-[#17191C]">Trace a session lifecycle</p>
+            <p className="max-w-md text-xs leading-relaxed text-[#17191C]/75">Select an active session above or enter a session ID to reveal its correlated policy, tool, approval, and recovery events.</p>
+          </div>
         ) : (
           <div className="relative space-y-4 pl-6 before:absolute before:top-2 before:bottom-2 before:left-2.5 before:w-0.5 before:bg-[#17191C]">
             {timelineEvents.map((evt) => {

@@ -1,6 +1,7 @@
 "use client";
 
 import { Activity, Bot, Inbox, LogOut, Pause, Play, RefreshCw, ShieldAlert, Terminal, Timer } from "lucide-react";
+import { motion } from "framer-motion";
 import type { AuthSessionInfo, ModuleHealth } from "@/types/security";
 
 export type ActiveTab = "agent" | "feed" | "approvals" | "timeline" | "evaluation";
@@ -46,14 +47,14 @@ export function HeaderBar({
   ];
 
   return (
-    <header className="border-b-2 border-[#17191C] bg-[#929DA7]">
+    <header className="dashboard-header border-b border-[#17191C] bg-[#929DA7]">
       <div className="mx-auto max-w-[1440px] px-4 py-3 sm:px-6">
         {/* Top Row: Identity + Module Health + Live Controls */}
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex items-center gap-3">
-            <div className="flex h-11 w-11 items-center justify-center border-2 border-[#17191C] bg-[#17191C] text-[#FF4B32] shadow-[2px_2px_0px_#FF4B32]">
+            <motion.div whileHover={{ rotate: [-4, 4, 0], scale: 1.06 }} transition={{ duration: 0.3 }} className="flex h-11 w-11 items-center justify-center border-2 border-[#17191C] bg-[#17191C] text-[#FF4B32] shadow-[2px_2px_0px_#FF4B32]">
               <ShieldAlert className="h-6 w-6" />
-            </div>
+            </motion.div>
             <div>
               <div className="flex items-center gap-2">
                 <h1 className="text-lg font-bold tracking-tight text-[#17191C] sm:text-xl">
@@ -132,10 +133,13 @@ export function HeaderBar({
             {tabs.map((tab) => {
               const active = activeTab === tab.id;
               return (
-                <button
+                <motion.button
                   key={tab.id}
                   type="button"
                   onClick={() => onSelectTab(tab.id)}
+                  whileHover={{ y: -2 }}
+                  whileTap={{ scale: 0.97 }}
+                  transition={{ type: "spring", stiffness: 420, damping: 24 }}
                   className={`inline-flex items-center gap-2 px-3.5 py-2 text-xs font-bold uppercase tracking-wider transition-all ${
                     active
                       ? "bg-[#FF4B32] text-[#17191C] border-[1.5px] border-[#17191C] shadow-[2px_2px_0px_#17191C]"
@@ -145,15 +149,17 @@ export function HeaderBar({
                   {tab.icon}
                   <span>{tab.label}</span>
                   {typeof tab.badge === "number" && tab.badge > 0 && (
-                    <span
+                    <motion.span
                       className={`ml-0.5 px-1.5 py-0.5 text-[10px] font-bold font-mono-tech ${
                         active ? "bg-[#17191C] text-[#FF4B32]" : "bg-[#FF4B32] text-[#17191C] border border-[#17191C]"
                       }`}
+                      initial={{ scale: 0.7 }}
+                      animate={{ scale: 1 }}
                     >
                       {tab.badge}
-                    </span>
+                    </motion.span>
                   )}
-                </button>
+                </motion.button>
               );
             })}
           </nav>

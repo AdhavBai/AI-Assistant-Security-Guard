@@ -93,10 +93,10 @@ export function SecurityFeed({
       {/* Event List */}
       <div className="max-h-[640px] divide-y divide-[#17191C]/25 overflow-y-auto">
         {events.length === 0 ? (
-          <div className="flex flex-col items-center justify-center gap-2 p-10 text-center">
-            <ShieldOff className="h-8 w-8 text-[#17191C]/60" />
+          <div className="empty-state flex flex-col items-center justify-center gap-3 p-10 text-center">
+            <span className="empty-state-icon"><ShieldOff className="h-6 w-6" /></span>
             <p className="text-sm font-bold text-[#17191C]">No matching security events</p>
-            <p className="text-xs text-[#17191C]/75">
+            <p className="max-w-md text-xs leading-relaxed text-[#17191C]/75">
               Adjust filters or trigger one of the 8 simulated attack scenarios.
             </p>
           </div>

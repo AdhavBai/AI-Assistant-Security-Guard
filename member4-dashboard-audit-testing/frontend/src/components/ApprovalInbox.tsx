@@ -91,8 +91,10 @@ export function ApprovalInbox({ approvals, authSession, onDecide }: ApprovalInbo
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         {approvals.length === 0 ? (
-          <div className="panel-steel col-span-full p-8 text-center text-sm font-semibold text-[#17191C]/80">
-            No approval records yet. Run Scenario 8 (Approval Replay &amp; Confused Deputy) to generate a live approval request.
+          <div className="empty-state panel-steel col-span-full flex flex-col items-center justify-center gap-3 p-8 text-center text-sm font-semibold text-[#17191C]/80">
+            <span className="empty-state-icon"><ShieldAlert className="h-6 w-6" /></span>
+            <span className="font-bold text-[#17191C]">Your approval queue is clear</span>
+            <span className="max-w-lg text-xs leading-relaxed">Run Scenario 8 (Approval Replay &amp; Confused Deputy) to create a review request. Pending actions will appear here with their expiry and integrity details.</span>
           </div>
         ) : (
           approvals.map((item) => {

@@ -1,7 +1,13 @@
 "use client";
 
 import { Clock, Lock, ShieldAlert, ShieldCheck, Siren } from "lucide-react";
+import { motion } from "framer-motion";
 import type { DashboardSummaryMetrics } from "@/types/security";
+
+const metricMotion = {
+  hidden: { opacity: 0, y: 16, scale: 0.97 },
+  show: { opacity: 1, y: 0, scale: 1, transition: { duration: 0.42, ease: [0.22, 1, 0.36, 1] } },
+};
 
 export function MetricsStrip({
   metrics,
@@ -27,7 +33,7 @@ export function MetricsStrip({
 
   return (
     <section className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
-      <div className="panel-steel p-3.5">
+      <motion.div variants={metricMotion} whileHover={{ y: -4 }} className="panel-steel metric-card p-3.5">
         <div className="flex items-center justify-between">
           <span className="text-[11px] font-bold uppercase tracking-wider text-[#17191C]/75">
             Audited Events
@@ -40,9 +46,9 @@ export function MetricsStrip({
             {m.redaction_coverage_pct}% REDACTED
           </span>
         </div>
-      </div>
+      </motion.div>
 
-      <div className="panel-steel p-3.5">
+      <motion.div variants={metricMotion} whileHover={{ y: -4 }} className="panel-steel metric-card p-3.5">
         <div className="flex items-center justify-between">
           <span className="text-[11px] font-bold uppercase tracking-wider text-[#17191C]/75">
             Blocked / Decoyed
@@ -57,12 +63,15 @@ export function MetricsStrip({
             DTDE: {m.dtde_decoys_delivered}
           </span>
         </div>
-      </div>
+      </motion.div>
 
-      <button
+      <motion.button
         type="button"
         onClick={onJumpApprovals}
-        className="panel-steel p-3.5 text-left transition-transform hover:-translate-y-0.5"
+        variants={metricMotion}
+        whileHover={{ y: -4, scale: 1.01 }}
+        whileTap={{ scale: 0.985 }}
+        className="panel-steel metric-card p-3.5 text-left"
       >
         <div className="flex items-center justify-between">
           <span className="text-[11px] font-bold uppercase tracking-wider text-[#17191C]/75">
@@ -78,9 +87,9 @@ export function MetricsStrip({
             OPEN INBOX &rarr;
           </span>
         </div>
-      </button>
+      </motion.button>
 
-      <div className="panel-steel p-3.5">
+      <motion.div variants={metricMotion} whileHover={{ y: -4 }} className="panel-steel metric-card p-3.5">
         <div className="flex items-center justify-between">
           <span className="text-[11px] font-bold uppercase tracking-wider text-[#17191C]/75">
             ATEE Suspensions
@@ -95,9 +104,9 @@ export function MetricsStrip({
             ACTIVE CONTAINMENT
           </span>
         </div>
-      </div>
+      </motion.div>
 
-      <div className="panel-steel p-3.5">
+      <motion.div variants={metricMotion} whileHover={{ y: -4 }} className="panel-steel metric-card p-3.5">
         <div className="flex items-center justify-between">
           <span className="text-[11px] font-bold uppercase tracking-wider text-[#17191C]/75">
             Gateway Latency
@@ -110,7 +119,7 @@ export function MetricsStrip({
             p95: {m.latency_p95_ms}ms
           </span>
         </div>
-      </div>
+      </motion.div>
     </section>
   );
 }

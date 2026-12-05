@@ -193,7 +193,7 @@ export default function DashboardPage() {
 
   if (checkingSession) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#929DA7] text-xs font-bold font-mono-tech text-[#17191C]">
+      <div className="flex min-h-screen items-center justify-center bg-[#929DA7] text-xs font-bold font-mono-tech text-black">
         VERIFYING AUTHENTICATION SESSION...
       </div>
     );
@@ -211,7 +211,7 @@ export default function DashboardPage() {
   }
 
   return (
-    <div className="dashboard-shell min-h-screen bg-[#929DA7] text-[#17191C]">
+    <div className="dashboard-shell min-h-screen bg-[#929DA7] text-black">
       <CursorMotion />
       <motion.div initial={{ y: -18, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}>
         <HeaderBar
@@ -240,19 +240,19 @@ export default function DashboardPage() {
           <div className="relative z-10 grid items-center gap-8 lg:grid-cols-[1fr_auto]">
             <div className="max-w-3xl">
               <motion.div
-                className="mb-4 inline-flex items-center gap-2 border border-[#17191C] bg-[#17191C] px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.2em] text-[#FF4B32] font-mono-tech"
+                className="mb-4 inline-flex items-center gap-2 border border-[#17191C] bg-[#D4AF7C] px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.2em] text-black font-mono-tech"
                 initial={{ opacity: 0, x: -12 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.3 }}
               >
                 <span className={`status-pip ${livePolling ? "is-live" : ""}`} />
-                Trust boundary active <span className="text-[#929DA7]/70">/</span> operator console
+                Trust boundary active <span className="text-black">/</span> operator console
               </motion.div>
-              <h2 className="max-w-3xl text-4xl font-black leading-[0.98] tracking-[-0.055em] text-[#17191C] sm:text-5xl lg:text-6xl">
-                Observe<span className="text-[#FF4B32]">.</span> Contain<span className="text-[#FF4B32]">.</span> Verify<span className="text-[#FF4B32]">.</span>
+              <h2 className="max-w-3xl text-4xl font-black leading-[0.98] tracking-[-0.055em] text-black sm:text-5xl lg:text-6xl">
+                Observe<span className="text-black">.</span> Contain<span className="text-black">.</span> Verify<span className="text-black">.</span>
               </h2>
-              <p className="mt-4 max-w-xl text-sm font-medium leading-relaxed text-[#17191C]/75 sm:text-base">
+              <p className="mt-4 max-w-xl text-sm font-medium leading-relaxed text-black sm:text-base">
                 One control surface for AI tool activity, policy decisions, and the evidence trail behind every action.
               </p>
-              <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-2 text-[10px] font-bold uppercase tracking-widest text-[#17191C]/70 font-mono-tech">
+              <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-2 text-[10px] font-bold uppercase tracking-widest text-black font-mono-tech">
                 <span>01 / Inspect</span><span>02 / Decide</span><span>03 / Audit</span>
               </div>
             </div>
@@ -261,19 +261,19 @@ export default function DashboardPage() {
               <div className="orbit-ring orbit-ring-outer" />
               <div className="orbit-ring orbit-ring-inner" />
               <motion.div className="orbit-core" animate={{ scale: [1, 1.08, 1], boxShadow: ["0 0 0 0 rgba(255,75,50,0.12)", "0 0 0 18px rgba(255,75,50,0)", "0 0 0 0 rgba(255,75,50,0.12)"] }} transition={{ duration: 2.8, repeat: Infinity, ease: "easeOut" }}>
-                <span className="text-[9px] font-bold uppercase tracking-[0.18em] text-[#929DA7]/70 font-mono-tech">Gateway</span>
-                <span className="mt-1 text-xl font-black text-[#FF4B32]">{livePolling ? "LIVE" : "IDLE"}</span>
+                <span className="text-[9px] font-bold uppercase tracking-[0.18em] text-black font-mono-tech">Gateway</span>
+                <span className="mt-1 text-xl font-black text-black">{livePolling ? "LIVE" : "IDLE"}</span>
               </motion.div>
               <span className="orbit-label orbit-label-top">POLICY ENGINE</span>
               <span className="orbit-label orbit-label-bottom">AUDIT STREAM</span>
               <motion.span className="orbit-node" animate={{ rotate: 360 }} transition={{ duration: 14, repeat: Infinity, ease: "linear" }} />
             </div>
           </div>
-          <div className="hero-index absolute right-4 top-4 hidden text-[10px] font-bold tracking-widest text-[#17191C]/40 font-mono-tech sm:block">LSG / 04.01</div>
+          <div className="hero-index absolute right-4 top-4 hidden text-[10px] font-bold tracking-widest text-black font-mono-tech sm:block">LSG / 04.01</div>
         </motion.section>
 
         {errorBanner && (
-          <motion.div initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }} className="flex items-center gap-2 border-2 border-[#FF4B32] bg-[#17191C] px-4 py-3 text-xs font-bold text-[#FF4B32] font-mono-tech">
+          <motion.div initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }} className="flex items-center gap-2 border-2 border-black bg-[#D4AF7C] px-4 py-3 text-xs font-bold text-black font-mono-tech">
             <AlertTriangle className="h-4 w-4 shrink-0" />
             <span>{errorBanner}</span>
           </motion.div>

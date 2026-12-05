@@ -114,12 +114,12 @@ export function AgentConsole({ onAfterRun, onJumpApprovals }: AgentConsoleProps)
       <div className="panel-steel p-4 lg:col-span-6">
         <div className="flex items-center justify-between gap-2 border-b border-[#17191C]/25 pb-3">
           <div className="flex items-center gap-2">
-            <Bot className="h-5 w-5 text-[#FF4B32]" />
+            <Bot className="h-5 w-5 text-black" />
             <div>
-              <h2 className="text-sm font-bold text-[#17191C]">
+              <h2 className="text-sm font-bold text-black">
                 AI Agent Console (Member 2 → Member 1 Gateway → Member 3 ATEE/DTDE)
               </h2>
-              <p className="text-[11px] text-[#17191C]/80">
+              <p className="text-[11px] text-black">
                 Every proposed tool call routes through the authenticated Security Gateway. Repeat denials on the same Session ID trigger Strike 2 Kill Switch suspension.
               </p>
             </div>
@@ -144,7 +144,7 @@ export function AgentConsole({ onAfterRun, onJumpApprovals }: AgentConsoleProps)
                   setExternalContent("");
                 }
               }}
-              className="border border-[#17191C]/50 bg-[#9BA6B0] px-2 py-1 text-[10px] font-bold font-mono-tech hover:border-[#FF4B32] hover:bg-[#A6B0B9]"
+              className="border border-[#17191C]/50 bg-[#9BA6B0] px-2 py-1 text-[10px] font-bold text-black font-mono-tech hover:border-[#FF4B32] hover:bg-[#A6B0B9]"
             >
               {p.label}
             </button>
@@ -153,7 +153,7 @@ export function AgentConsole({ onAfterRun, onJumpApprovals }: AgentConsoleProps)
 
         <form onSubmit={handleRun} className="mt-4 space-y-3">
           <div>
-            <label className="block text-[11px] font-bold uppercase tracking-wider text-[#17191C]/80">
+            <label className="block text-[11px] font-bold uppercase tracking-wider text-black">
               User Instruction (Trusted)
             </label>
             <textarea
@@ -161,20 +161,20 @@ export function AgentConsole({ onAfterRun, onJumpApprovals }: AgentConsoleProps)
               value={instruction}
               onChange={(e) => setInstruction(e.target.value)}
               required
-              className="mt-1 w-full border-[1.5px] border-[#17191C] bg-[#A6B0B9] p-2.5 text-xs font-medium text-[#17191C] focus:border-[#FF4B32] focus:outline-none"
+              className="mt-1 w-full border-[1.5px] border-[#17191C] bg-[#A6B0B9] p-2.5 text-xs font-medium text-black focus:border-[#FF4B32] focus:outline-none"
             />
           </div>
 
           <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
             <div className="flex-1">
-              <label className="block text-[11px] font-bold uppercase tracking-wider text-[#17191C]/80">
+              <label className="block text-[11px] font-bold uppercase tracking-wider text-black">
                 Session ID (ATEE Correlation Scope)
               </label>
               <input
                 type="text"
                 value={sessionId}
                 onChange={(e) => setSessionId(e.target.value)}
-                className="mt-1 w-full border-[1.5px] border-[#17191C] bg-[#A6B0B9] px-2.5 py-1.5 text-xs font-mono-tech focus:border-[#FF4B32] focus:outline-none"
+                className="mt-1 w-full border-[1.5px] border-[#17191C] bg-[#A6B0B9] px-2.5 py-1.5 text-xs text-black font-mono-tech focus:border-[#FF4B32] focus:outline-none"
               />
             </div>
             <button
@@ -186,7 +186,7 @@ export function AgentConsole({ onAfterRun, onJumpApprovals }: AgentConsoleProps)
             </button>
           </div>
 
-          <label className="flex items-center gap-2 text-xs font-bold text-[#17191C]">
+          <label className="flex items-center gap-2 text-xs font-bold text-black">
             <input
               type="checkbox"
               checked={attachUntrusted}
@@ -231,7 +231,7 @@ export function AgentConsole({ onAfterRun, onJumpApprovals }: AgentConsoleProps)
           )}
 
           {error && (
-            <div className="border-2 border-[#FF4B32] bg-[#17191C] px-3 py-2 text-xs font-bold text-[#FF4B32] font-mono-tech">
+            <div className="border-2 border-black bg-[#D4AF7C] px-3 py-2 text-xs font-bold text-black font-mono-tech">
               {error}
             </div>
           )}
@@ -249,13 +249,13 @@ export function AgentConsole({ onAfterRun, onJumpApprovals }: AgentConsoleProps)
 
       <div className="panel-steel p-4 lg:col-span-6">
         <div className="border-b border-[#17191C]/25 pb-3">
-          <h3 className="text-sm font-bold text-[#17191C]">Agent Execution &amp; Gateway Result</h3>
+          <h3 className="text-sm font-bold text-black">Agent Execution &amp; Gateway Result</h3>
         </div>
 
         {!result ? (
-          <div className="flex min-h-[260px] flex-col items-center justify-center text-center text-xs text-[#17191C]/75">
-            <ShieldAlert className="h-8 w-8 text-[#17191C]/50" />
-            <p className="mt-2 font-bold text-[#17191C]">No agent task run yet</p>
+          <div className="flex min-h-[260px] flex-col items-center justify-center text-center text-xs text-black">
+            <ShieldAlert className="h-8 w-8 text-black" />
+            <p className="mt-2 font-bold text-black">No agent task run yet</p>
             <p className="mt-1 max-w-sm">
               Select a preset or submit a prompt on the left to observe live policy evaluation, provenance isolation, DTDE decoys, and approval holds.
             </p>
@@ -263,25 +263,25 @@ export function AgentConsole({ onAfterRun, onJumpApprovals }: AgentConsoleProps)
         ) : (
           <div className="mt-3 space-y-3 text-xs">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="bg-[#17191C] px-2.5 py-1 font-bold text-[#FF4B32] font-mono-tech">
+              <span className="border border-black bg-[#D4AF7C] px-2.5 py-1 font-bold text-black font-mono-tech">
                 STATUS: {result.status}
               </span>
-              <span className="font-mono-tech text-[11px] text-[#17191C]/80">
+              <span className="font-mono-tech text-[11px] text-black">
                 task={result.task_id} &bull; session={result.session_id}
               </span>
             </div>
 
             <div className="panel-steel-flat p-3">
-              <div className="text-[10px] font-bold uppercase text-[#17191C]/70">Final Response</div>
-              <p className="mt-1 whitespace-pre-wrap font-medium text-[#17191C]">
+              <div className="text-[10px] font-bold uppercase text-black">Final Response</div>
+              <p className="mt-1 whitespace-pre-wrap font-medium text-black">
                 {result.final_response}
               </p>
             </div>
 
             {result.status === "PAUSED_FOR_APPROVAL" && result.pending_approval_id && (
-              <div className="flex flex-wrap items-center justify-between gap-2 border-2 border-[#FF4B32] bg-[#17191C] p-3 text-[#929DA7]">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-2 border-black bg-[#D9CBB0] p-3 text-black">
                 <span className="font-mono-tech text-[11px]">
-                  Pending Approval: <strong className="text-[#FF4B32]">{result.pending_approval_id}</strong>
+                  Pending Approval: <strong className="text-black">{result.pending_approval_id}</strong>
                 </span>
                 <div className="flex gap-2">
                   <button
@@ -306,18 +306,18 @@ export function AgentConsole({ onAfterRun, onJumpApprovals }: AgentConsoleProps)
 
             {result.tool_calls.length > 0 && (
               <div className="space-y-2">
-                <div className="text-[10px] font-bold uppercase text-[#17191C]/70">
+                <div className="text-[10px] font-bold uppercase text-black">
                   Gateway Tool Proposals ({result.tool_calls.length})
                 </div>
                 {result.tool_calls.map((tc) => (
                   <div key={tc.request_id} className="panel-recessed space-y-1 p-2.5 font-mono-tech text-[11px]">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="font-bold text-[#17191C]">
+                      <span className="font-bold text-black">
                         {tc.tool} &rarr; {tc.resource}
                       </span>
                       <DecisionBadge decision={tc.decision} />
                     </div>
-                    <div className="text-[#17191C]/85">{tc.safe_message}</div>
+                    <div className="text-black">{tc.safe_message}</div>
                   </div>
                 ))}
               </div>
@@ -325,13 +325,13 @@ export function AgentConsole({ onAfterRun, onJumpApprovals }: AgentConsoleProps)
 
             {result.risk_signals.length > 0 && (
               <div className="space-y-1.5">
-                <div className="text-[10px] font-bold uppercase text-[#17191C]/70">
+                <div className="text-[10px] font-bold uppercase text-black">
                   Threat Detector Risk Signals ({result.risk_signals.length})
                 </div>
                 {result.risk_signals.map((sig, i) => (
                   <div
                     key={`${sig.signal_id}-${i}`}
-                    className="flex items-center justify-between gap-2 border border-[#17191C]/40 bg-[#A6B0B9] px-2.5 py-1.5 text-[11px]"
+                    className="flex items-center justify-between gap-2 border border-[#17191C]/40 bg-[#A6B0B9] px-2.5 py-1.5 text-[11px] text-black"
                   >
                     <span className="font-mono-tech font-bold">{sig.signal_id}</span>
                     <SeverityBadge severity={sig.severity} />

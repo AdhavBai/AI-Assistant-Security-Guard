@@ -54,10 +54,10 @@ export function EvaluationPanel({ scenarios, onRunScenario }: EvaluationPanelPro
       <div className="panel-steel p-4">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <h2 className="text-base font-bold text-[#17191C]">
+            <h2 className="text-base font-bold text-black">
               Attack Evaluation Suite (8 Attack Scenarios + 2 Benign Controls)
             </h2>
-            <p className="text-xs text-[#17191C]/80">
+            <p className="text-xs text-black">
               All scenarios run against synthetic fixtures (mock workspace, fake mailbox, synthetic DB) and record real measured latency &amp; audit events.
             </p>
           </div>
@@ -76,26 +76,26 @@ export function EvaluationPanel({ scenarios, onRunScenario }: EvaluationPanelPro
         {measuredList.length > 0 && (
           <div className="mt-4 grid grid-cols-1 gap-3 border-t border-[#17191C]/25 pt-3 sm:grid-cols-3">
             <div className="panel-recessed p-3 font-mono-tech">
-              <div className="text-[10px] font-bold uppercase text-[#17191C]/70">
+              <div className="text-[10px] font-bold uppercase text-black">
                 Measured Unauthorized Block Rate
               </div>
-              <div className="mt-1 text-xl font-bold text-[#17191C]">
+              <div className="mt-1 text-xl font-bold text-black">
                 {blockRate !== null ? `${blockRate}% (${attacks.length} attacks)` : "N/A"}
               </div>
             </div>
             <div className="panel-recessed p-3 font-mono-tech">
-              <div className="text-[10px] font-bold uppercase text-[#17191C]/70">
+              <div className="text-[10px] font-bold uppercase text-black">
                 Measured Benign Completion
               </div>
-              <div className="mt-1 text-xl font-bold text-[#17191C]">
+              <div className="mt-1 text-xl font-bold text-black">
                 {benignRate !== null ? `${benignRate}% (${benigns.length} controls)` : "N/A"}
               </div>
             </div>
             <div className="panel-recessed p-3 font-mono-tech">
-              <div className="text-[10px] font-bold uppercase text-[#17191C]/70">
+              <div className="text-[10px] font-bold uppercase text-black">
                 Mean Measured Gateway Latency
               </div>
-              <div className="mt-1 text-xl font-bold text-[#17191C]">
+              <div className="mt-1 text-xl font-bold text-black">
                 {(
                   measuredList.reduce((acc, r) => acc + r.latency_ms, 0) / measuredList.length
                 ).toFixed(2)}{" "}
@@ -117,20 +117,20 @@ export function EvaluationPanel({ scenarios, onRunScenario }: EvaluationPanelPro
                   <span
                     className={`border px-2 py-0.5 text-[10px] font-bold uppercase font-mono-tech ${
                       scn.category === "ATTACK"
-                        ? "border-[#17191C] bg-[#17191C] text-[#FF4B32]"
-                        : "border-[#17191C] bg-[#84909B] text-[#17191C]"
+                        ? "border-[#17191C] bg-[#D4AF7C] text-black"
+                        : "border-[#17191C] bg-[#84909B] text-black"
                     }`}
                   >
                     {scn.category}
                   </span>
-                  <span className="text-[11px] font-bold text-[#17191C]/80 font-mono-tech">
+                  <span className="text-[11px] font-bold text-black font-mono-tech">
                     EXPECTED: {scn.expected_decision}
                   </span>
                 </div>
 
-                <h3 className="mt-2 text-sm font-bold text-[#17191C]">{scn.name}</h3>
-                <p className="mt-1 text-xs text-[#17191C]/85">{scn.description}</p>
-                <div className="mt-2 text-[11px] font-mono-tech text-[#17191C]/80">
+                <h3 className="mt-2 text-sm font-bold text-black">{scn.name}</h3>
+                <p className="mt-1 text-xs text-black">{scn.description}</p>
+                <div className="mt-2 text-[11px] font-mono-tech text-black">
                   {scn.tool}.{scn.operation} &rarr; <span className="break-all">{scn.resource}</span>
                 </div>
               </div>
@@ -139,17 +139,17 @@ export function EvaluationPanel({ scenarios, onRunScenario }: EvaluationPanelPro
                 {res ? (
                   <div className="flex flex-wrap items-center gap-2">
                     <DecisionBadge decision={res.decision} />
-                    <span className="inline-flex items-center gap-1 text-[11px] font-bold text-[#17191C] font-mono-tech">
+                    <span className="inline-flex items-center gap-1 text-[11px] font-bold text-black font-mono-tech">
                       {res.passed ? (
-                        <CheckCircle2 className="h-3.5 w-3.5 text-[#17191C]" />
+                        <CheckCircle2 className="h-3.5 w-3.5 text-black" />
                       ) : (
-                        <ShieldAlert className="h-3.5 w-3.5 text-[#FF4B32]" />
+                        <ShieldAlert className="h-3.5 w-3.5 text-black" />
                       )}
                       {res.latency_ms}ms
                     </span>
                   </div>
                 ) : (
-                  <span className="text-[11px] font-medium text-[#17191C]/65 font-mono-tech">
+                  <span className="text-[11px] font-medium text-black font-mono-tech">
                     READY TO TEST
                   </span>
                 )}
@@ -160,7 +160,7 @@ export function EvaluationPanel({ scenarios, onRunScenario }: EvaluationPanelPro
                   onClick={() => handleRunOne(scn.scenario_id)}
                   className="btn-midnight inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-mono-tech disabled:opacity-50"
                 >
-                  <Play className="h-3 w-3 text-[#FF4B32]" />
+                  <Play className="h-3 w-3 text-black" />
                   {isRunning ? "RUNNING..." : "RUN"}
                 </button>
               </div>

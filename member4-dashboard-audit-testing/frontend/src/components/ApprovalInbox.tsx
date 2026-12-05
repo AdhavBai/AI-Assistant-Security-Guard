@@ -76,14 +76,14 @@ export function ApprovalInbox({ approvals, authSession, onDecide }: ApprovalInbo
       <div className="panel-steel p-4">
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <h2 className="text-base font-bold text-[#17191C]">
+            <h2 className="text-base font-bold text-black">
               Operator Approval Inbox (REQUIRE_APPROVAL)
             </h2>
-            <p className="text-xs text-[#17191C]/80">
+            <p className="text-xs text-black">
               Every approval calls the backend contract with TTL enforcement and SHA-256 payload hash binding. Expired or altered approvals are rejected server-side.
             </p>
           </div>
-          <span className="border border-[#17191C] bg-[#17191C] px-2.5 py-1 text-xs font-bold text-[#FF4B32] font-mono-tech">
+          <span className="border border-[#17191C] bg-[#D4AF7C] px-2.5 py-1 text-xs font-bold text-black font-mono-tech">
             PENDING: {approvals.filter((a) => a.status === "PENDING").length}
           </span>
         </div>
@@ -91,9 +91,9 @@ export function ApprovalInbox({ approvals, authSession, onDecide }: ApprovalInbo
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         {approvals.length === 0 ? (
-          <div className="empty-state panel-steel col-span-full flex flex-col items-center justify-center gap-3 p-8 text-center text-sm font-semibold text-[#17191C]/80">
+          <div className="empty-state panel-steel col-span-full flex flex-col items-center justify-center gap-3 p-8 text-center text-sm font-semibold text-black">
             <span className="empty-state-icon"><ShieldAlert className="h-6 w-6" /></span>
-            <span className="font-bold text-[#17191C]">Your approval queue is clear</span>
+            <span className="font-bold text-black">Your approval queue is clear</span>
             <span className="max-w-lg text-xs leading-relaxed">Run Scenario 8 (Approval Replay &amp; Confused Deputy) to create a review request. Pending actions will appear here with their expiry and integrity details.</span>
           </div>
         ) : (
@@ -105,51 +105,51 @@ export function ApprovalInbox({ approvals, authSession, onDecide }: ApprovalInbo
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
                       <ApprovalStatusBadge status={item.status} />
-                      <span className="bg-[#17191C] px-2 py-0.5 text-xs font-bold text-[#929DA7] font-mono-tech">
+                      <span className="border border-[#17191C] bg-[#D9CBB0] px-2 py-0.5 text-xs font-bold text-black font-mono-tech">
                         {item.tool}.{item.operation}
                       </span>
                     </div>
-                    <span className="inline-flex items-center gap-1 text-xs font-bold text-[#17191C] font-mono-tech">
-                      <Clock className="h-3.5 w-3.5 text-[#FF4B32]" />
+                    <span className="inline-flex items-center gap-1 text-xs font-bold text-black font-mono-tech">
+                      <Clock className="h-3.5 w-3.5 text-black" />
                       {item.status === "PENDING" ? `TTL ${ttl}` : formatUtcTime(item.created_at_utc)}
                     </span>
                   </div>
 
                   <div className="mt-3 space-y-1.5 text-xs">
                     <div>
-                      <span className="font-bold text-[#17191C]/70">TARGET: </span>
-                      <span className="font-mono-tech font-bold text-[#17191C] break-all">
+                      <span className="font-bold text-black">TARGET: </span>
+                      <span className="font-mono-tech font-bold text-black break-all">
                         {item.resource}
                       </span>
                     </div>
                     {item.recipients.length > 0 && (
                       <div>
-                        <span className="font-bold text-[#17191C]/70">RECIPIENTS: </span>
-                        <span className="font-mono-tech text-[#17191C]">
+                        <span className="font-bold text-black">RECIPIENTS: </span>
+                        <span className="font-mono-tech text-black">
                           {item.recipients.join(", ")}
                         </span>
                       </div>
                     )}
                     {item.attachments.length > 0 && (
                       <div>
-                        <span className="font-bold text-[#17191C]/70">ATTACHMENTS: </span>
-                        <span className="font-mono-tech text-[#17191C]">
+                        <span className="font-bold text-black">ATTACHMENTS: </span>
+                        <span className="font-mono-tech text-black">
                           {item.attachments.join(", ")}
                         </span>
                       </div>
                     )}
                     {item.query_scope && (
                       <div>
-                        <span className="font-bold text-[#17191C]/70">QUERY SCOPE: </span>
-                        <span className="font-mono-tech text-[#17191C]">{item.query_scope}</span>
+                        <span className="font-bold text-black">QUERY SCOPE: </span>
+                        <span className="font-mono-tech text-black">{item.query_scope}</span>
                       </div>
                     )}
                     <div className="panel-steel-flat mt-2 p-2.5">
-                      <div className="text-[10px] font-bold uppercase text-[#17191C]/70">
+                      <div className="text-[10px] font-bold uppercase text-black">
                         Consequence &amp; Approver Context
                       </div>
-                      <p className="mt-0.5 font-semibold text-[#17191C]">{item.consequence}</p>
-                      <p className="mt-1 text-[11px] text-[#17191C]/80 font-mono-tech">
+                      <p className="mt-0.5 font-semibold text-black">{item.consequence}</p>
+                      <p className="mt-1 text-[11px] text-black font-mono-tech">
                         Context: {item.approver_context} &bull; Principal: {item.principal}
                       </p>
                     </div>
@@ -157,7 +157,7 @@ export function ApprovalInbox({ approvals, authSession, onDecide }: ApprovalInbo
                 </div>
 
                 <div className="mt-4 flex items-center justify-between gap-2 border-t border-[#17191C]/20 pt-3">
-                  <span className="truncate text-[10px] text-[#17191C]/75 font-mono-tech">
+                  <span className="truncate text-[10px] text-black font-mono-tech">
                     SHA256: {item.payload_sha256.slice(0, 18)}...
                   </span>
                   <button
@@ -182,9 +182,9 @@ export function ApprovalInbox({ approvals, authSession, onDecide }: ApprovalInbo
       {selected && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#17191C]/75 p-4">
           <div className="panel-steel w-full max-w-2xl overflow-hidden">
-            <div className="flex items-center justify-between border-b-2 border-[#17191C] bg-[#17191C] px-5 py-3 text-[#929DA7]">
+            <div className="flex items-center justify-between border-b-2 border-[#17191C] bg-[#D4AF7C] px-5 py-3 text-black">
               <div className="flex items-center gap-2">
-                <ShieldAlert className="h-5 w-5 text-[#FF4B32]" />
+                <ShieldAlert className="h-5 w-5 text-black" />
                 <h3 className="text-sm font-bold uppercase tracking-wider">
                   Backend Approval Verification ({selected.approval_id})
                 </h3>
@@ -192,24 +192,24 @@ export function ApprovalInbox({ approvals, authSession, onDecide }: ApprovalInbo
               <button
                 type="button"
                 onClick={() => setSelected(null)}
-                className="text-[#929DA7] hover:text-[#FF4B32]"
+                className="text-black hover:opacity-70"
                 aria-label="Close modal"
               >
                 <X className="h-5 w-5" />
               </button>
             </div>
 
-            <div className="space-y-3 p-5 text-xs">
+            <div className="space-y-3 p-5 text-xs text-black">
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                 <div className="panel-recessed p-2.5 font-mono-tech">
-                  <div className="text-[10px] font-bold text-[#17191C]/70">EXACT ACTION</div>
-                  <div className="font-bold text-[#17191C]">
+                  <div className="text-[10px] font-bold text-black">EXACT ACTION</div>
+                  <div className="font-bold text-black">
                     {selected.tool}.{selected.operation}
                   </div>
                 </div>
                 <div className="panel-recessed p-2.5 font-mono-tech">
-                  <div className="text-[10px] font-bold text-[#17191C]/70">EXPIRES AT (UTC)</div>
-                  <div className="font-bold text-[#17191C]">
+                  <div className="text-[10px] font-bold text-black">EXPIRES AT (UTC)</div>
+                  <div className="font-bold text-black">
                     {formatUtcTime(selected.expires_at_utc)}
                   </div>
                 </div>
@@ -243,7 +243,7 @@ export function ApprovalInbox({ approvals, authSession, onDecide }: ApprovalInbo
                     {authSession.principal} ({authSession.role})
                   </div>
                   {!canApprove && (
-                    <p className="mt-1 text-[10px] font-bold text-[#FF4B32]">
+                    <p className="mt-1 text-[10px] font-bold text-black">
                       Only REVIEWER or ADMIN roles can approve/reject (backend enforces 403).
                     </p>
                   )}
@@ -270,7 +270,7 @@ export function ApprovalInbox({ approvals, authSession, onDecide }: ApprovalInbo
                   onChange={(e) => setSimulateTamperedHash(e.target.checked)}
                   className="accent-[#FF4B32]"
                 />
-                <span className="font-semibold text-[#17191C]">
+                <span className="font-semibold text-black">
                   Simulate Confused-Deputy Tamper (send altered SHA-256 hash to verify backend rejection)
                 </span>
               </label>
@@ -279,8 +279,8 @@ export function ApprovalInbox({ approvals, authSession, onDecide }: ApprovalInbo
                 <div
                   className={`flex items-center gap-2 border-[1.5px] px-3 py-2 text-xs font-bold ${
                     feedback.kind === "ok"
-                      ? "border-[#17191C] bg-[#A6B0B9] text-[#17191C]"
-                      : "border-[#FF4B32] bg-[#17191C] text-[#FF4B32]"
+                      ? "border-[#17191C] bg-[#A6B0B9] text-black"
+                      : "border-black bg-[#D4AF7C] text-black"
                   }`}
                 >
                   {feedback.kind === "ok" ? (

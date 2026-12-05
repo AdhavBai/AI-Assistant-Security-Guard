@@ -2,10 +2,10 @@ import type { ApprovalStatus, DecisionType, IncidentStatus, SeverityLevel } from
 
 export function DecisionBadge({ decision }: { decision: DecisionType }) {
   const styles: Record<DecisionType, string> = {
-    ALLOW: "bg-[#84909B] text-[#17191C] border-[#17191C]",
-    REQUIRE_APPROVAL: "bg-[#FF4B32]/25 text-[#17191C] border-[#FF4B32]",
-    DENY: "bg-[#17191C] text-[#FF4B32] border-[#17191C]",
-    DENY_WITH_DECOY: "bg-[#FF4B32] text-[#17191C] border-[#17191C]",
+    ALLOW: "bg-[#84909B] text-black border-[#17191C]",
+    REQUIRE_APPROVAL: "bg-[#FF4B32]/25 text-black border-[#FF4B32]",
+    DENY: "bg-[#D4AF7C] text-black border-[#17191C]",
+    DENY_WITH_DECOY: "bg-[#FF4B32] text-black border-[#17191C]",
   };
   return (
     <span
@@ -14,9 +14,7 @@ export function DecisionBadge({ decision }: { decision: DecisionType }) {
       <span
         className={`h-1.5 w-1.5 rounded-full ${
           decision === "DENY" || decision === "DENY_WITH_DECOY"
-            ? decision === "DENY"
-              ? "bg-[#FF4B32]"
-              : "bg-[#17191C]"
+            ? "bg-black"
             : "bg-[#17191C]"
         }`}
       />
@@ -27,10 +25,10 @@ export function DecisionBadge({ decision }: { decision: DecisionType }) {
 
 export function SeverityBadge({ severity }: { severity: SeverityLevel }) {
   const styles: Record<SeverityLevel, string> = {
-    LOW: "border-[#17191C]/40 text-[#17191C] bg-transparent",
-    MEDIUM: "border-[#17191C] text-[#17191C] bg-[#A6B0B9]",
-    HIGH: "border-[#FF4B32] text-[#17191C] bg-[#FF4B32]/30",
-    CRITICAL: "border-[#17191C] text-[#FF4B32] bg-[#17191C]",
+    LOW: "border-[#17191C]/40 text-black bg-transparent",
+    MEDIUM: "border-[#17191C] text-black bg-[#A6B0B9]",
+    HIGH: "border-[#FF4B32] text-black bg-[#FF4B32]/30",
+    CRITICAL: "border-[#17191C] text-black bg-[#D4AF7C]",
   };
   return (
     <span
@@ -47,8 +45,8 @@ export function IncidentStatusBadge({ status }: { status: IncidentStatus }) {
     <span
       className={`inline-flex items-center border px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider font-mono-tech ${
         isHot
-          ? "border-[#FF4B32] bg-[#FF4B32]/20 text-[#17191C]"
-          : "border-[#17191C]/40 bg-[#84909B]/60 text-[#17191C]"
+          ? "border-[#FF4B32] bg-[#FF4B32]/20 text-black"
+          : "border-[#17191C]/40 bg-[#84909B]/60 text-black"
       }`}
     >
       {status}
@@ -58,11 +56,11 @@ export function IncidentStatusBadge({ status }: { status: IncidentStatus }) {
 
 export function ApprovalStatusBadge({ status }: { status: ApprovalStatus }) {
   const styles: Record<ApprovalStatus, string> = {
-    PENDING: "bg-[#FF4B32] text-[#17191C] border-[#17191C]",
-    APPROVED: "bg-[#84909B] text-[#17191C] border-[#17191C]",
-    REJECTED: "bg-[#17191C] text-[#929DA7] border-[#17191C]",
-    EXPIRED: "bg-[#17191C] text-[#FF4B32] border-[#17191C]",
-    REPLAY_REJECTED: "bg-[#17191C] text-[#FF4B32] border-[#FF4B32]",
+    PENDING: "bg-[#FF4B32] text-black border-[#17191C]",
+    APPROVED: "bg-[#84909B] text-black border-[#17191C]",
+    REJECTED: "bg-[#D9CBB0] text-black border-[#17191C]",
+    EXPIRED: "bg-[#E8D6C3] text-black border-[#17191C]",
+    REPLAY_REJECTED: "bg-[#D4AF7C] text-black border-[#17191C]",
   };
   return (
     <span

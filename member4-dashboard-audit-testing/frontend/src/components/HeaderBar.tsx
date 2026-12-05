@@ -52,19 +52,19 @@ export function HeaderBar({
         {/* Top Row: Identity + Module Health + Live Controls */}
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex items-center gap-3">
-            <motion.div whileHover={{ rotate: [-4, 4, 0], scale: 1.06 }} transition={{ duration: 0.3 }} className="flex h-11 w-11 items-center justify-center border-2 border-[#17191C] bg-[#17191C] text-[#FF4B32] shadow-[2px_2px_0px_#FF4B32]">
+            <motion.div whileHover={{ rotate: [-4, 4, 0], scale: 1.06 }} transition={{ duration: 0.3 }} className="flex h-11 w-11 items-center justify-center border-2 border-[#17191C] bg-[#D4AF7C] text-black shadow-[2px_2px_0px_#000000]">
               <ShieldAlert className="h-6 w-6" />
             </motion.div>
             <div>
               <div className="flex items-center gap-2">
-                <h1 className="text-lg font-bold tracking-tight text-[#17191C] sm:text-xl">
+                <h1 className="text-lg font-bold tracking-tight text-black sm:text-xl">
                   LIVE SECURITY GUARD
                 </h1>
-                <span className="border border-[#17191C] bg-[#FF4B32] px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-widest text-[#17191C] font-mono-tech">
+                <span className="border border-[#17191C] bg-[#FF4B32] px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-widest text-black font-mono-tech">
                   M4 CONSOLE
                 </span>
               </div>
-              <p className="text-xs font-medium text-[#17191C]/80">
+              <p className="text-xs font-medium text-black">
                 Pre-Execution AI Tool Gateway &bull; Audit Trail, Approval Authority &amp; Evaluation
               </p>
             </div>
@@ -77,7 +77,7 @@ export function HeaderBar({
                 <span
                   key={mod.module_id}
                   title={`${mod.name} (${mod.owner}) — ${mod.details}`}
-                  className="inline-flex items-center gap-1 border border-[#17191C]/40 bg-[#9BA6B0] px-1.5 py-0.5 text-[10px] font-bold text-[#17191C] font-mono-tech"
+                  className="inline-flex items-center gap-1 border border-[#17191C]/40 bg-[#9BA6B0] px-1.5 py-0.5 text-[10px] font-bold text-black font-mono-tech"
                 >
                   <span
                     className={`h-2 w-2 rounded-full ${
@@ -111,7 +111,7 @@ export function HeaderBar({
               SYNC
             </button>
 
-            <span className="border border-[#17191C] bg-[#17191C] px-2.5 py-1.5 text-[11px] font-bold text-[#929DA7] font-mono-tech">
+            <span className="border border-[#17191C] bg-[#D9CBB0] px-2.5 py-1.5 text-[11px] font-bold text-black font-mono-tech">
               {authSession.principal} ({authSession.role} &bull; {authSession.tenant_id})
             </span>
 
@@ -142,8 +142,8 @@ export function HeaderBar({
                   transition={{ type: "spring", stiffness: 420, damping: 24 }}
                   className={`inline-flex items-center gap-2 px-3.5 py-2 text-xs font-bold uppercase tracking-wider transition-all ${
                     active
-                      ? "bg-[#FF4B32] text-[#17191C] border-[1.5px] border-[#17191C] shadow-[2px_2px_0px_#17191C]"
-                      : "bg-[#9BA6B0] text-[#17191C] border-[1.5px] border-[#17191C]/40 hover:border-[#17191C] hover:bg-[#A6B0B9]"
+                      ? "bg-[#FF4B32] text-black border-[1.5px] border-[#17191C] shadow-[2px_2px_0px_#17191C]"
+                      : "bg-[#9BA6B0] text-black border-[1.5px] border-[#17191C]/40 hover:border-[#17191C] hover:bg-[#A6B0B9]"
                   }`}
                 >
                   {tab.icon}
@@ -151,7 +151,7 @@ export function HeaderBar({
                   {typeof tab.badge === "number" && tab.badge > 0 && (
                     <motion.span
                       className={`ml-0.5 px-1.5 py-0.5 text-[10px] font-bold font-mono-tech ${
-                        active ? "bg-[#17191C] text-[#FF4B32]" : "bg-[#FF4B32] text-[#17191C] border border-[#17191C]"
+                        active ? "bg-[#D9CBB0] text-black border border-[#17191C]" : "bg-[#FF4B32] text-black border border-[#17191C]"
                       }`}
                       initial={{ scale: 0.7 }}
                       animate={{ scale: 1 }}
@@ -164,7 +164,7 @@ export function HeaderBar({
             })}
           </nav>
 
-          <div className="text-[11px] font-medium text-[#17191C]/80 font-mono-tech">
+          <div className="text-[11px] font-medium text-black font-mono-tech">
             {lastSyncedUtc ? `LAST SYNC: ${lastSyncedUtc}` : "INITIALIZING TELEMETRY..."}
           </div>
         </div>
